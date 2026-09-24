@@ -106,16 +106,14 @@ export const useAuthStore = defineStore('auth', {
       writeDevRole(null);
       this.clearSession();
       try {
-        if (token) {
-          await fetch(`${OAUTH_URL}/oauth/v1/logout`, {
-            method: 'POST',
-            headers: { Authorization: `Bearer ${token}` },
-            signal: AbortSignal.timeout(10000),
-            // Necessário pro browser mandar o cookie de refresh (pra ele ser
-            // limpo pelo Set-Cookie de resposta) e aceitar essa limpeza.
-            credentials: 'include',
-          });
-        }
+        await fetch(`${OAUTH_URL}/oauth/v1/logout`, {
+          method: 'POST',
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+          signal: AbortSignal.timeout(10000),
+          // Aceita o Set-Cookie que apaga o refresh, mesmo sem idToken.
+          // O cookie tem path /refresh e não precisa ser enviado ao logout.
+          credentials: 'include',
+        });
       } catch {
         // A indisponibilidade do OAuth não impede encerrar a sessão local.
       }

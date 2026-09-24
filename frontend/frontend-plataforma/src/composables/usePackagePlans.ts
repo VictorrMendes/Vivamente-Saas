@@ -1,7 +1,8 @@
 import { ref } from 'vue';
 import { backApi } from '@/services/api/client';
 import { ApiError } from '@/services/api/errors';
-import type { ApiEnvelope, PaginatedEnvelope } from '@/types/api';
+import { fetchAllPages } from '@/lib/fetchAllPages';
+import type { ApiEnvelope } from '@/types/api';
 import type { NewPackagePlan, PackagePlan } from '@/types/package';
 
 // O Back serializa total_value como string decimal, igual em Packages.
@@ -22,8 +23,7 @@ export function usePackagePlans() {
     loading.value = true;
     error.value = null;
     try {
-      const res = await backApi<PaginatedEnvelope<PackagePlan>>('/api/v1/package-plans?per_page=100');
-      plans.value = res.data.map(parsePlan);
+      plans.value = (await fetchAllPages<PackagePlan>('/api/v1/package-plans')).map(parsePlan);
     } catch {
       error.value = 'Não foi possível carregar os pacotes. Tente novamente em instantes.';
     } finally {

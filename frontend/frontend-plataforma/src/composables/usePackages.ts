@@ -1,6 +1,7 @@
 import { ref } from 'vue';
 import { backApi } from '@/services/api/client';
 import { ApiError } from '@/services/api/errors';
+import { fetchAllPages } from '@/lib/fetchAllPages';
 import type { ApiEnvelope, PaginatedEnvelope } from '@/types/api';
 import type { NewPackage, Package, PackagePatch } from '@/types/package';
 
@@ -92,6 +93,19 @@ export function usePackages() {
     }
   }
 
+  // Todos os pacotes (sem paginar): quem escolhe o pacote de um cliente entre todos precisa da lista inteira.
+  async function loadAll(params: Pick<PackagesQuery, 'client' | 'status'> = {}) {
+    error.value = null;
+    const query = new URLSearchParams();
+    if (params.client) query.set('client', String(params.client));
+    if (params.status) query.set('status', params.status);
+    try {
+      packages.value = (await fetchAllPages<Package>(`/api/v1/packages?${query}`)).map(parseValue);
+    } catch {
+      error.value = 'Não foi possível carregar os pacotes. Tente novamente em instantes.';
+    }
+  }
+
   // Atribui um plano do catálogo ao cliente: o Back cria o Pacote dele copiando o plano.
   async function assign(client: number, plan: number, startDate?: string) {
     saveError.value = null;
@@ -125,5 +139,5 @@ export function usePackages() {
     }
   }
 
-  return { packages, loading, showLoading, error, saving, saveError, removingId, pagination, load, create, update, remove, assign };
+  return { packages, loading, showLoading, error, saving, saveError, removingId, pagination, load, loadAll, create, update, remove, assign };
 }

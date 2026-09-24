@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { LIMITS } from '@/lib/fieldLimits';
+import { photoFileProblem, photoToDataUrl } from '@/lib/photo';
 import FieldCount from '@/components/ui/FieldCount.vue';
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { FileEdit } from '@lucide/vue';
@@ -37,29 +38,24 @@ watch(
 
 const photoInput = ref<HTMLInputElement | null>(null);
 const photoError = ref<string | null>(null);
-const MAX_PHOTO_BYTES = 2 * 1024 * 1024;
-
-function handlePhotoChange(event: Event) {
+async function handlePhotoChange(event: Event) {
   photoError.value = null;
   const input = event.target as HTMLInputElement;
   const file = input.files?.[0];
+  input.value = '';
   if (!file) return;
 
-  if (!file.type.startsWith('image/')) {
-    photoError.value = 'Escolha um arquivo de imagem.';
-  } else if (file.size > MAX_PHOTO_BYTES) {
-    photoError.value = 'A imagem precisa ter até 2MB.';
-  } else {
-    const reader = new FileReader();
-    reader.onload = () => {
-      form.photoUrl = String(reader.result);
-    };
-    reader.onerror = () => {
-      photoError.value = 'Não foi possível ler o arquivo. Tente novamente.';
-    };
-    reader.readAsDataURL(file);
+  const problem = photoFileProblem(file);
+  if (problem) {
+    photoError.value = problem;
+    return;
   }
-  input.value = '';
+  try {
+    // Reduz para o retrato da Loja (4:5, até 480x600): o Back guarda a foto no registro e a devolve inline no catálogo.
+    form.photoUrl = await photoToDataUrl(file);
+  } catch {
+    photoError.value = 'Não foi possível processar essa imagem. Tente outra foto.';
+  }
 }
 
 function removePhoto() {
@@ -129,7 +125,7 @@ onMounted(() => {
               id="photo-file"
               ref="photoInput"
               type="file"
-              accept="image/*"
+              accept="image/jpeg,image/png,image/webp"
               class="sr-only"
               @change="handlePhotoChange"
             />
@@ -141,7 +137,7 @@ onMounted(() => {
             </Button>
           </div>
           <p v-if="photoError" role="alert" class="mt-1 text-caption text-error">{{ photoError }}</p>
-          <p v-else class="mt-1 text-caption text-text-muted">JPG ou PNG, até 2MB.</p>
+          <p v-else class="mt-1 text-caption text-text-muted">JPEG, PNG ou WebP, até 10 MB (a foto é reduzida automaticamente).</p>
         </div>
 
         <div>

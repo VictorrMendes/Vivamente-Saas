@@ -72,19 +72,19 @@ const router = createRouter({
 
 // Um reload zera o idToken em memória, mas o refresh token pode continuar
 // válido no cookie httpOnly - antes de mandar pro /login, tenta uma
-// renovação silenciosa uma única vez (não a cada navegação: só faz sentido
-// tentar de novo depois de um login/logout, que já muda sessionVersion e
-// portanto isAuthenticated por outro caminho).
-let restoreAttempted = false;
+// renovação silenciosa uma única vez por boot (não a cada navegação: só faz
+// sentido tentar de novo depois de um login/logout, que já muda sessionVersion
+// e portanto isAuthenticated por outro caminho). Guardamos a PROMESSA, não um
+// booleano: uma segunda navegação que comece com a restauração em andamento
+// espera a mesma promessa em vez de ver "sem sessão" e cair no /login.
+let restorePromise: Promise<void> | undefined;
 
 router.beforeEach(async (to) => {
   if (to.name === 'confirmar-sessao') return;
   const auth = useAuthStore();
 
-  if (!restoreAttempted) {
-    restoreAttempted = true;
-    if (!auth.isAuthenticated) await auth.restoreSession();
-  }
+  restorePromise ??= auth.isAuthenticated ? Promise.resolve() : auth.restoreSession();
+  await restorePromise;
 
   if (to.meta.requiresAuth && !auth.isAuthenticated) {
     return { name: 'login', query: { redirect: to.fullPath } };

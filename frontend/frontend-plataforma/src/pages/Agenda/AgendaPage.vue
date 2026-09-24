@@ -35,7 +35,7 @@ const router = useRouter();
 const { appointments, showLoading, error, actionError, pendingActionId, saving, saveError, load, updateStatus, create, update } =
   useAppointments();
 const { services, load: loadServices } = useServices();
-const { packages, load: loadPackages } = usePackages();
+const { packages, loadAll: loadPackages } = usePackages();
 const { clients, clientName, load: loadClients } = useClientOptions();
 const { professionals, load: loadProfessionals } = useProfessionalOptions();
 const { isDark } = useTheme();
@@ -316,7 +316,9 @@ onUnmounted(() => { clearInterval(responseTimer); window.removeEventListener('fo
       {{ error }}
     </p>
 
-    <div v-else-if="showLoading" class="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-[auto_1fr]" aria-busy="true">
+    <!-- Skeleton só na primeira carga: numa atualização em segundo plano (30 s, foco, troca de mês)
+         desmontar o calendário o devolve ao mês atual. Erro vira aviso acima, sem sumir com a agenda. -->
+    <div v-if="showLoading && appointments.length === 0" class="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-[auto_1fr]" aria-busy="true">
       <div class="h-80 w-full animate-pulse rounded-lg bg-surface-sunken motion-reduce:animate-none lg:w-80" aria-hidden="true" />
       <Skeleton variant="card" />
     </div>

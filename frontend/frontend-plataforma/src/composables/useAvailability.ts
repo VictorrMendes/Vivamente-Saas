@@ -1,6 +1,7 @@
 import { ref } from 'vue';
 import { backApi } from '@/services/api/client';
-import type { ApiEnvelope, PaginatedEnvelope } from '@/types/api';
+import { fetchAllPages } from '@/lib/fetchAllPages';
+import type { ApiEnvelope } from '@/types/api';
 import type { AvailabilitySlot, NewAvailabilitySlot } from '@/types/availability';
 
 export function useAvailability() {
@@ -20,8 +21,7 @@ export function useAvailability() {
     }, 300);
 
     try {
-      const res = await backApi<PaginatedEnvelope<AvailabilitySlot>>('/api/v1/availability?per_page=100');
-      slots.value = res.data;
+      slots.value = await fetchAllPages<AvailabilitySlot>('/api/v1/availability');
     } catch {
       error.value = 'Não foi possível carregar a disponibilidade. Tente novamente em instantes.';
     } finally {

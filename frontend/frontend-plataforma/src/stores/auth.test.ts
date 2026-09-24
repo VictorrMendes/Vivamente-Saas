@@ -100,6 +100,20 @@ describe('authStore — envelope do Oauth', () => {
     await expect(logout).resolves.toBeUndefined();
   });
 
+  it.each([null, 'expired-token'])('solicita limpeza do cookie mesmo com token ausente ou expirado (%s)', async (token) => {
+    const auth = useAuthStore();
+    auth.$patch({ idToken: token, expiresAt: Date.now() - 1000 });
+    const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+    await auth.logout();
+    expect(fetchMock).toHaveBeenCalledOnce();
+    const [url, init] = fetchMock.mock.calls[0]!;
+    expect(url).toContain('/oauth/v1/logout');
+    expect(init.credentials).toBe('include');
+    expect(new Headers(init.headers).get('Authorization')).toBe(token ? `Bearer ${token}` : null);
+    expect(auth.idToken).toBeNull();
+  });
+
   it('não restaura a sessão se logout ocorrer durante refresh', async () => {
     const auth = useAuthStore();
     auth.mockLogin();

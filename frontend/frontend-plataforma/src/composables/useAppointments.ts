@@ -45,7 +45,7 @@ export interface AppointmentsQuery {
 async function fetchAppointmentsForMonth(params: AppointmentsQuery): Promise<Appointment[]> {
   const from = new Date(params.year, params.month - 1, 1);
   const to = new Date(params.year, params.month, 0);
-  const query = new URLSearchParams({ from: startOfMonth(from), to: endOfMonth(to), per_page: '100' });
+  const query = new URLSearchParams({ starts_from: startOfMonth(from), starts_to: endOfMonth(to), per_page: '100' });
   if (params.status) query.set('status', params.status);
   if (params.client) query.set('client', String(params.client));
 
@@ -73,21 +73,30 @@ export function useAppointments() {
   const saving = ref(false);
   const saveError = ref<string | null>(null);
 
+  // Cargas se sobrepõem (troca de mês, filtro, atualização a cada 30 s): só a mais recente vale,
+  // senão uma resposta lenta do mês anterior sobrescreve o mês que a tela já mostra. Uma escrita
+  // (criar, editar, mudar status) também invalida as cargas em voo: elas trariam o estado anterior.
+  let loadVersion = 0;
+
   async function load(params: AppointmentsQuery) {
+    const version = ++loadVersion;
     loading.value = true;
     error.value = null;
     const delayTimer = setTimeout(() => {
-      if (loading.value) showLoading.value = true;
+      if (loading.value && version === loadVersion) showLoading.value = true;
     }, 300);
 
     try {
-      appointments.value = await fetchAppointmentsForMonth(params);
+      const loaded = await fetchAppointmentsForMonth(params);
+      if (version === loadVersion) appointments.value = loaded;
     } catch {
-      error.value = 'Não foi possível carregar a agenda. Tente novamente em instantes.';
+      if (version === loadVersion) error.value = 'Não foi possível carregar a agenda. Tente novamente em instantes.';
     } finally {
       clearTimeout(delayTimer);
-      loading.value = false;
-      showLoading.value = false;
+      if (version === loadVersion) {
+        loading.value = false;
+        showLoading.value = false;
+      }
     }
   }
 
@@ -96,6 +105,7 @@ export function useAppointments() {
     pendingActionId.value = id;
     try {
       await backApi<void>(`/api/v1/appointments/${id}/${action}`, { method: 'PATCH' });
+      loadVersion += 1;
       const target = appointments.value.find((a) => a.id === id);
       if (target) target.status = STATUS_AFTER_ACTION[action];
       return true;
@@ -117,6 +127,7 @@ export function useAppointments() {
         method: 'POST',
         body: JSON.stringify(toWirePrice(appt)),
       });
+      loadVersion += 1;
       appointments.value.push(parsePrice(res.data));
       return true;
     } catch (err) {
@@ -135,6 +146,7 @@ export function useAppointments() {
         method: 'PATCH',
         body: JSON.stringify(toWirePrice(patch)),
       });
+      loadVersion += 1;
       const index = appointments.value.findIndex((a) => a.id === id);
       if (index !== -1) appointments.value[index] = parsePrice(res.data);
       return true;

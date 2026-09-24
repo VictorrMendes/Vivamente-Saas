@@ -1,6 +1,7 @@
 import { ref } from 'vue';
 import { backApi } from '@/services/api/client';
-import type { ApiEnvelope, PaginatedEnvelope } from '@/types/api';
+import { fetchAllPages } from '@/lib/fetchAllPages';
+import type { ApiEnvelope } from '@/types/api';
 import type { Client } from '@/types/client';
 import type { Appointment } from '@/types/appointment';
 
@@ -47,8 +48,7 @@ export function useClient() {
     appointmentsLoading.value = true;
     appointmentsError.value = null;
     try {
-      const res = await backApi<PaginatedEnvelope<Appointment>>(`/api/v1/appointments?client=${id}&per_page=50`);
-      appointments.value = res.data.map(parsePrice);
+      appointments.value = (await fetchAllPages<Appointment>(`/api/v1/appointments?client=${id}`)).map(parsePrice);
     } catch {
       appointmentsError.value = 'Não foi possível carregar os agendamentos deste cliente.';
     } finally {
