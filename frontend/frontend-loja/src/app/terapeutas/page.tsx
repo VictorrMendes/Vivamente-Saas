@@ -13,15 +13,19 @@ export const metadata: Metadata = {
 };
 
 type Props = {
-  searchParams: Promise<{ q?: string; page?: string; especialidade?: string }>;
+  searchParams: Promise<{ q?: string | string[]; page?: string | string[]; especialidade?: string | string[] }>;
 };
 
 export default async function TherapistsCatalogPage({ searchParams }: Props) {
-  const { q: qParam, page: pageParam, especialidade } = await searchParams;
-  // A URL é livre: o maxLength do input não vale pra quem monta o link na mão.
-  const q = qParam?.slice(0, LIMITS.search);
-  const page = Math.max(1, Number(pageParam) || 1);
-  const specialtyId = Number(especialidade) || undefined;
+  const params = await searchParams;
+  // A URL é livre: o maxLength do input não vale pra quem monta o link na mão, e um parâmetro
+  // repetido (?q=a&q=b) chega como lista. Só o primeiro valor conta, e o filtro é um id inteiro.
+  const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
+  const q = first(params.q)?.slice(0, LIMITS.search);
+  const page = Math.max(1, Math.floor(Number(first(params.page))) || 1);
+  const specialtyNumber = Number(first(params.especialidade));
+  const specialtyId = Number.isInteger(specialtyNumber) && specialtyNumber > 0 ? specialtyNumber : undefined;
+  const especialidade = specialtyId ? String(specialtyId) : undefined;
   const [result, specialties] = await Promise.all([
     loadProfessionalsCatalog({ page, search: q, specialty: specialtyId }),
     loadCatalogSpecialties(),

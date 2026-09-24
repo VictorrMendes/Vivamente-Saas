@@ -84,7 +84,7 @@ describe("submitCompanyContact", () => {
     expect(state.formError).toMatch(/muitas mensagens/i);
   });
 
-  it("400 do Back mostra o detail real, não a mensagem genérica de indisponibilidade", async () => {
+  it("400 do Back é erro de validação (não de indisponibilidade), mas o detalhe cru nunca vai para a tela", async () => {
     createInstitutionalRequest.mockRejectedValueOnce(new BackApiError(400, { detail: "kind: valor inválido" }));
 
     const state = await submitCompanyContact(
@@ -92,7 +92,35 @@ describe("submitCompanyContact", () => {
       formData({ name: "X", email: "x@x.com", phone: "", specialty: "", message: "Y" }),
     );
 
-    expect(state.formError).toBe("kind: valor inválido");
+    expect(state.formError).toMatch(/confira os dados/i);
+    expect(state.formError).not.toMatch(/kind/);
+    expect(state.formError).not.toMatch(/tente novamente mais tarde/i);
+  });
+
+  it("e-mail recusado pelo Back (repr do DRF) vira erro em português no campo do e-mail", async () => {
+    createInstitutionalRequest.mockRejectedValueOnce(
+      new BackApiError(400, { detail: "email: [ErrorDetail(string='Enter a valid email address.', code='invalid')]" }),
+    );
+
+    const state = await submitCompanyContact(
+      "atendimento", initialState,
+      formData({ name: "X", email: "a@b..c", phone: "", specialty: "", message: "Y" }),
+    );
+
+    expect(state.fieldErrors.email).toBe("O e-mail não é válido.");
+    expect(state.formError).toBeNull();
+    expect(JSON.stringify(state)).not.toMatch(/ErrorDetail|Enter a valid/);
+  });
+
+  it("área de atuação acima do limite é barrada no servidor, com erro no próprio campo", async () => {
+    createInstitutionalRequest.mockClear();
+    const state = await submitCompanyContact(
+      "terapeuta", initialState,
+      formData({ name: "X", email: "x@x.com", phone: "", specialty: "s".repeat(201), message: "Y" }),
+    );
+
+    expect(state.fieldErrors.specialty).toBe("A área de atuação pode ter no máximo 200 caracteres.");
+    expect(createInstitutionalRequest).not.toHaveBeenCalled();
   });
 
   it("indisponibilidade de rede vira mensagem genérica de tente mais tarde", async () => {

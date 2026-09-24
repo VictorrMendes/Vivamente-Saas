@@ -108,7 +108,10 @@ export function CompanyContactForm({ audience, isMock }: { audience: "atendiment
               <input
                 id="company-specialty" name="specialty" maxLength={LIMITS.specialty}
                 value={values.specialty} onChange={handleChange}
+                aria-invalid={Boolean(state.fieldErrors.specialty)}
+                aria-describedby={state.fieldErrors.specialty ? "company-specialty-error" : undefined}
               />
+              {state.fieldErrors.specialty && <p id="company-specialty-error" className="text-body-sm text-error">{state.fieldErrors.specialty}</p>}
             </div>
           )}
 

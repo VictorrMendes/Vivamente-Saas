@@ -1,6 +1,6 @@
 import { LIMITS } from "@/lib/field-limits";
 
-export type ContactFieldErrors = Partial<Record<"name" | "email" | "phone" | "message", string>>;
+export type ContactFieldErrors = Partial<Record<"name" | "email" | "phone" | "message" | "specialty", string>>;
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -15,6 +15,7 @@ export function validateContactFields(input: {
   email: string;
   message: string;
   phone?: string;
+  specialty?: string;
 }): ContactFieldErrors {
   const errors: ContactFieldErrors = {};
   if (!input.name) errors.name = "Informe seu nome.";
@@ -27,6 +28,9 @@ export function validateContactFields(input: {
     errors.email = "Informe um e-mail válido.";
   }
   if (input.phone && input.phone.length > LIMITS.phone) errors.phone = tooLong("O telefone", LIMITS.phone);
+  if (input.specialty && input.specialty.length > LIMITS.specialty) {
+    errors.specialty = tooLong("A área de atuação", LIMITS.specialty);
+  }
   if (!input.message) errors.message = "Escreva uma mensagem para o profissional.";
   else if (input.message.length > LIMITS.message) errors.message = tooLong("A mensagem", LIMITS.message);
   return errors;

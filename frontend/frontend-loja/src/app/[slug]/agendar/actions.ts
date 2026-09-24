@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { createAppointmentRequest } from "@/lib/api/appointment-requests";
 import { BackApiError, BackUnavailableError } from "@/lib/api/back-client";
+import { friendlyBackError } from "@/lib/api/back-errors";
 import { validateContactFields, type ContactFieldErrors } from "./validate";
 
 export type ActionState = {
@@ -10,23 +11,18 @@ export type ActionState = {
   formError: string | null;
 };
 
+const GENERIC_INVALID = "Não foi possível enviar. Confira os dados informados e tente novamente.";
 const GENERIC_UNAVAILABLE =
   "Não foi possível enviar sua solicitação agora. Tente novamente mais tarde.";
 
 /**
- * O Back não devolve erro por campo estruturado nesse endpoint — só uma string
- * `detail`. Para os dois casos de validate() cruzado (professionalSlug/service
- * inválidos) ela vem limpa como "campo: mensagem"; para erros de campo padrão
- * do DRF ela vem com lixo de repr (`ErrorDetail(...)`), por isso validamos
- * name/email aqui antes de sequer chamar o Back.
+ * O Back não devolve erro por campo estruturado nesse endpoint — só uma string `detail`
+ * ("campo: mensagem", com repr do Python em erros padrão do DRF). friendlyBackError a traduz.
  */
 function parseBackDetail(detail: string | undefined): ActionState {
-  if (!detail) return { fieldErrors: {}, formError: GENERIC_UNAVAILABLE };
-  const match = /^service: (.+)$/.exec(detail);
-  if (match) {
-    return { fieldErrors: { service: match[1] }, formError: null };
-  }
-  return { fieldErrors: {}, formError: detail };
+  const friendly = friendlyBackError(detail, GENERIC_INVALID);
+  if (friendly.field) return { fieldErrors: { [friendly.field]: friendly.message }, formError: null };
+  return { fieldErrors: {}, formError: friendly.message };
 }
 
 export async function submitAppointmentRequest(

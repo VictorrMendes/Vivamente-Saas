@@ -5,6 +5,7 @@ import { BackApiError, BackUnavailableError } from "@/lib/api/back-client";
 import { validateContactFields, type ContactFieldErrors } from "../[slug]/agendar/validate";
 import type { InstitutionalRequestKind } from "@/lib/api/types";
 import { LIMITS } from "@/lib/field-limits";
+import { friendlyBackError } from "@/lib/api/back-errors";
 
 export type ContactActionState = {
   fieldErrors: ContactFieldErrors;
@@ -12,6 +13,7 @@ export type ContactActionState = {
   success: boolean;
 };
 
+const GENERIC_INVALID = "Não foi possível enviar. Confira os dados informados e tente novamente.";
 const GENERIC_UNAVAILABLE =
   "Não foi possível enviar sua mensagem agora. Tente novamente mais tarde.";
 
@@ -31,7 +33,7 @@ export async function submitCompanyContact(
   const specialty = String(formData.get("specialty") ?? "").trim();
   let message = String(formData.get("message") ?? "").trim();
 
-  const fieldErrors = validateContactFields({ name, email, message, phone });
+  const fieldErrors = validateContactFields({ name, email, message, phone, specialty });
   // "Área de atuação" entra no início da mensagem: o total é que não pode passar do limite.
   const specialtyPrefix = audience === "terapeuta" && specialty ? `Área de atuação: ${specialty}\n` : "";
   if (!fieldErrors.message && specialtyPrefix.length + message.length > LIMITS.message) {
@@ -60,11 +62,13 @@ export async function submitCompanyContact(
       };
     }
     if (error instanceof BackApiError && error.status === 400) {
-      // Não é "indisponível" - é um erro de validação de verdade (ex: telefone
-      // além do limite do Back). Campo/campo não é necessário aqui (todo
-      // input já é limitado no HTML com os mesmos limites do Back), mas a
-      // mensagem não pode dizer "tente mais tarde" pra um erro que não some sozinho.
-      return { fieldErrors: {}, formError: error.body?.detail ?? GENERIC_UNAVAILABLE, success: false };
+      // Não é "indisponível" - é um erro de validação de verdade, que não some sozinho. O detalhe
+      // cru do Back (repr do Python, nome interno de campo) nunca chega na tela: vira frase em português.
+      const friendly = friendlyBackError(error.body?.detail, GENERIC_INVALID);
+      if (friendly.field && friendly.field !== "service") {
+        return { fieldErrors: { [friendly.field]: friendly.message }, formError: null, success: false };
+      }
+      return { fieldErrors: {}, formError: friendly.message, success: false };
     }
     if (error instanceof BackUnavailableError || error instanceof BackApiError) {
       return { fieldErrors: {}, formError: GENERIC_UNAVAILABLE, success: false };

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { loadPublicProfessional, backendErrorMessage } from "@/lib/api/professionals";
 import { ProfessionalStorefront } from "@/components/professional-storefront";
+import { shareablePhotoUrl } from "@/lib/shareable-photo";
 
 type Props = {
   params: Promise<{ slug: string }>;
@@ -17,6 +18,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const description =
     professional.bio || `Conheça ${professional.full_name} na VivaMente Terapias.`;
 
+  const shareablePhoto = shareablePhotoUrl(professional.photo_url);
   return {
     title: professional.full_name,
     description,
@@ -26,10 +28,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       description,
       url: `/${slug}`,
       type: "profile",
-      images: professional.photo_url ? [{ url: professional.photo_url }] : undefined,
+      images: shareablePhoto ? [{ url: shareablePhoto }] : undefined,
     },
     twitter: {
-      card: professional.photo_url ? "summary_large_image" : "summary",
+      card: shareablePhoto ? "summary_large_image" : "summary",
       title: professional.full_name,
       description,
     },
@@ -60,7 +62,7 @@ export default async function ProfessionalPage({ params }: Props) {
     "@type": "Person",
     name: professional.full_name,
     description: professional.bio || undefined,
-    image: professional.photo_url || undefined,
+    image: shareablePhotoUrl(professional.photo_url),
     url: `${siteUrl}/${slug}`,
   };
 
