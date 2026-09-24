@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.db import transaction
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import extend_schema, inline_serializer
@@ -9,8 +10,10 @@ from rest_framework.views import APIView
 
 from apps.audit.models import OauthAuditLog
 from apps.auth import back_sync, emails, services
+from apps.auth.authentication import LogoutTokenAuthentication, RefreshCookieAuthentication
 from apps.auth.models import IdentitySyncOutbox, OauthUser
 from apps.auth.permissions import IsAdmin
+from apps.auth.throttles import RefreshRateThrottle
 from apps.auth.serializers import (
     EmailVerifySerializer,
     LoginResponseSerializer,
@@ -51,7 +54,7 @@ REFRESH_COOKIE_PATH = "/oauth/v1/refresh"
 
 def _set_refresh_cookie(response, value):
     response.set_cookie(
-        REFRESH_COOKIE_NAME, value,
+        REFRESH_COOKIE_NAME, value, max_age=settings.REFRESH_COOKIE_MAX_AGE,
         httponly=True, secure=True, samesite="Lax", path=REFRESH_COOKIE_PATH,
     )
 
@@ -145,7 +148,15 @@ class LoginView(APIView):
 
 
 class LogoutView(APIView):
-    permission_classes = [IsAuthenticated]
+    permission_classes = [AllowAny]
+    authentication_classes = [LogoutTokenAuthentication]
+
+    def finalize_response(self, request, response, *args, **kwargs):
+        response = super().finalize_response(request, response, *args, **kwargs)
+        response.delete_cookie(REFRESH_COOKIE_NAME, path=REFRESH_COOKIE_PATH, samesite="Lax")
+        response.cookies[REFRESH_COOKIE_NAME]["secure"] = True
+        response.cookies[REFRESH_COOKIE_NAME]["httponly"] = True
+        return response
 
     @extend_schema(
         request=LogoutSerializer,
@@ -156,6 +167,8 @@ class LogoutView(APIView):
         serializer.is_valid(raise_exception=True)
 
         if serializer.validated_data["allDevices"]:
+            if not request.user or not request.user.is_authenticated:
+                raise exceptions.NotAuthenticated("Autentique-se para encerrar as sessões de outros dispositivos.")
             try:
                 services.revoke_refresh_tokens(request.user.firebase_uid)
             except ExternalServiceError:
@@ -169,12 +182,14 @@ class LogoutView(APIView):
         )
 
         response = Response(success_envelope({"loggedOut": True}))
-        response.delete_cookie(REFRESH_COOKIE_NAME, path=REFRESH_COOKIE_PATH)
         return response
 
 
 class RefreshView(APIView):
     permission_classes = [AllowAny]
+    # A credencial aqui é o cookie: nada de validar Bearer (e a chamada ao Firebase) antes do limite.
+    authentication_classes = [RefreshCookieAuthentication]
+    throttle_classes = [RefreshRateThrottle]
 
     @extend_schema(
         request=None,

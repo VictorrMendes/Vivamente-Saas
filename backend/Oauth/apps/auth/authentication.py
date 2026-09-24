@@ -31,3 +31,29 @@ class FirebaseTokenAuthentication(BaseAuthentication):
 
     def authenticate_header(self, request):
         return "Bearer"
+
+
+class LogoutTokenAuthentication(FirebaseTokenAuthentication):
+    """Invalid credentials must not prevent clearing this browser's cookie.
+
+    Only used by logout. Revocation of other devices still requires a verified user.
+    """
+
+    def authenticate(self, request):
+        try:
+            return super().authenticate(request)
+        except AuthenticationFailed:
+            return None
+
+
+class RefreshCookieAuthentication(BaseAuthentication):
+    """Não autentica ninguém: a credencial do refresh é o próprio cookie, validado na view.
+
+    Existe só para o DRF responder 401 (e não 403) quando a view recusa e para nunca
+    validar um Bearer enviado junto (isso custaria uma ida ao Firebase antes do limite de taxa)."""
+
+    def authenticate(self, request):
+        return None
+
+    def authenticate_header(self, request):
+        return "Cookie"

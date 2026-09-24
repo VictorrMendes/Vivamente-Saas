@@ -223,6 +223,35 @@ class LogoutViewTests(TestCase):
         self.assertEqual(response.status_code, 200)
         mock_revoke.assert_called_once_with("uid_123")
 
+    @patch("apps.auth.services.verify_id_token", side_effect=services.FirebaseAuthError("Token expirado."))
+    def test_expired_token_still_clears_cookie_without_authenticating_user(self, mock_verify):
+        response = self.client.post("/oauth/v1/logout", {}, format="json")
+        self.assertEqual(response.status_code, 200)
+        cookie = response.cookies["refresh_token"]
+        self.assertEqual((cookie.value, cookie["max-age"], cookie["path"]), ("", 0, "/oauth/v1/refresh"))
+        self.assertIsNone(OauthAuditLog.objects.get(event="logout").user_id)
+        self.assertEqual(self.client.get("/oauth/v1/me").status_code, 401)
+
+    def test_logout_without_bearer_clears_cookie(self):
+        self.client.credentials()
+        response = self.client.post("/oauth/v1/logout", {}, format="json")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.cookies["refresh_token"]["max-age"], 0)
+
+    @patch("apps.auth.views.services.revoke_refresh_tokens")
+    @patch("apps.auth.services.verify_id_token", side_effect=services.FirebaseAuthError("Token expirado."))
+    def test_expired_token_cannot_revoke_other_devices(self, mock_verify, mock_revoke):
+        response = self.client.post("/oauth/v1/logout", {"allDevices": True}, format="json")
+        self.assertEqual(response.status_code, 401)
+        mock_revoke.assert_not_called()
+        self.assertEqual(response.cookies["refresh_token"]["max-age"], 0)
+
+    @patch("apps.auth.views.services.revoke_refresh_tokens", side_effect=ExternalServiceError("Indisponível"))
+    def test_revocation_failure_still_clears_local_cookie(self, mock_revoke):
+        response = self.client.post("/oauth/v1/logout", {"allDevices": True}, format="json")
+        self.assertEqual(response.status_code, 502)
+        self.assertEqual(response.cookies["refresh_token"]["max-age"], 0)
+
 
 class RefreshViewTests(TestCase):
     def setUp(self):

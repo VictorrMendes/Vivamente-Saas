@@ -56,6 +56,10 @@ ALLOWED_ORIGINS = [
 FIREBASE_CREDENTIALS_PATH = os.environ.get(
     "FIREBASE_CREDENTIALS_PATH", ".secrets/firebase-service-account.json"
 )
+# Validade do cookie de refresh (segundos): a sessão sobrevive ao fechar o navegador por este
+# tempo e depois exige novo login. Padrão: 14 dias.
+REFRESH_COOKIE_MAX_AGE = int(os.environ.get("REFRESH_COOKIE_MAX_AGE", str(14 * 24 * 3600)))
+
 FIREBASE_WEB_API_KEY = os.environ.get("FIREBASE_WEB_API_KEY", "")
 
 RESEND_API_KEY = os.environ.get("RESEND_API_KEY", "")
@@ -95,9 +99,13 @@ REST_FRAMEWORK = {
     # Nao usamos django.contrib.auth (identidade e 100% Firebase), entao
     # nao deixamos o DRF tentar importar django.contrib.auth.models.AnonymousUser.
     "UNAUTHENTICATED_USER": None,
+    # Proxies confiáveis na frente do serviço. 0 ignora X-Forwarded-For (senão o limite de
+    # tentativas de login é contornável trocando o cabeçalho). Atrás de 1 load balancer: 1.
+    "NUM_PROXIES": int(os.environ.get("NUM_PROXIES", "0")),
     "DEFAULT_THROTTLE_RATES": {
         "anon": "5/min",
         "user": "20/min",
+        "refresh": "20/min",
     },
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
 }

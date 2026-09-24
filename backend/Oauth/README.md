@@ -23,6 +23,13 @@ de eventos que falharam. O comando não cria um worker permanente.
 
 ## Desenvolvimento e testes
 
+`POST /oauth/v1/logout` limpa o cookie de refresh deste navegador mesmo com
+Bearer expirado, inválido ou ausente. O cliente deve enviar `credentials: include`
+para aceitar a remoção do cookie. `allDevices: true` continua exigindo identidade
+válida: sem ela, retorna 401; falha de revogação no Firebase retorna 502. Essas
+respostas também removem o cookie local, sem declarar a revogação global concluída.
+Os demais endpoints mantêm a autenticação obrigatória.
+
 ```powershell
 python manage.py runserver
 python manage.py test apps tests

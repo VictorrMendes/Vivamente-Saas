@@ -1,0 +1,55 @@
+from unittest.mock import patch
+
+from django.conf import settings
+from django.core.cache import cache
+from django.test import TestCase, override_settings
+from rest_framework.test import APIClient
+
+from apps.auth import services
+from apps.auth.models import OauthUser
+
+
+class SessionLimitTests(TestCase):
+    def setUp(self):
+        cache.clear()
+        self.addCleanup(cache.clear)
+        self.client = APIClient()
+        self.user = OauthUser.objects.create(firebase_uid="limits", email="limits@example.com", role="THERAPIST")
+        self.tokens = {"idToken": "test-id", "refreshToken": "test-refresh", "firebase_uid": "limits", "expiresIn": 3600}
+
+    @patch("apps.auth.views.services.login_with_password", side_effect=services.FirebaseAuthError("bad credentials"))
+    def test_forwarded_header_cannot_bypass_login_limit(self, login):
+        self.assertEqual(settings.REST_FRAMEWORK.get("NUM_PROXIES"), 0)
+        codes = [self.client.post("/oauth/v1/login", {"email": "limits@example.com", "password": "invalid"},
+            format="json", REMOTE_ADDR="192.0.2.20", HTTP_X_FORWARDED_FOR=f"198.51.100.{i}").status_code for i in range(6)]
+        self.assertEqual(codes, [401] * 5 + [429])
+        self.assertEqual(login.call_count, 5)
+
+    @patch("apps.auth.views.services.refresh_id_token")
+    @patch("apps.auth.services.verify_id_token")
+    def test_refresh_limits_calls_before_firebase_even_with_bearer_and_rotating_headers(self, verify, refresh):
+        refresh.return_value = self.tokens
+        self.client.cookies["refresh_token"] = "test-refresh"
+        responses = [self.client.post("/oauth/v1/refresh", {}, format="json", REMOTE_ADDR="192.0.2.20",
+            HTTP_AUTHORIZATION="Bearer expired-test", HTTP_X_FORWARDED_FOR=f"198.51.100.{i}") for i in range(21)]
+        self.assertEqual([r.status_code for r in responses], [200] * 20 + [429])
+        self.assertEqual(refresh.call_count, 20)
+        verify.assert_not_called()
+        self.assertIn("Retry-After", responses[-1])
+
+    @override_settings(REFRESH_COOKIE_MAX_AGE=86400)
+    @patch("apps.auth.views.services.refresh_id_token")
+    @patch("apps.auth.views.services.login_with_password")
+    def test_login_and_refresh_set_persistent_secure_cookie(self, login, refresh):
+        login.return_value = refresh.return_value = self.tokens
+        responses = [self.client.post("/oauth/v1/login", {"email": "limits@example.com", "password": "test-only"}, format="json"),
+                     self.client.post("/oauth/v1/refresh", {}, format="json")]
+        for response in responses:
+            self.assertEqual(response.status_code, 200)
+            cookie = response.cookies["refresh_token"]
+            self.assertEqual(cookie["max-age"], 86400)
+            self.assertTrue(cookie["expires"])
+            self.assertTrue(cookie["httponly"])
+            self.assertTrue(cookie["secure"])
+            self.assertEqual((cookie["samesite"], cookie["path"]), ("Lax", "/oauth/v1/refresh"))
+            self.assertNotIn("refreshToken", response.data["data"])

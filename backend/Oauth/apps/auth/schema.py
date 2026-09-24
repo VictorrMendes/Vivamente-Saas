@@ -16,3 +16,21 @@ class FirebaseTokenAuthenticationScheme(OpenApiAuthenticationExtension):
                 "'Authorization: Bearer <idToken>'."
             ),
         }
+
+
+class LogoutTokenAuthenticationScheme(FirebaseTokenAuthenticationScheme):
+    target_class = "apps.auth.authentication.LogoutTokenAuthentication"
+    name = "FirebaseLogoutAuth"
+
+
+class RefreshCookieAuthenticationScheme(OpenApiAuthenticationExtension):
+    target_class = "apps.auth.authentication.RefreshCookieAuthentication"
+    name = "RefreshCookie"
+
+    def get_security_definition(self, auto_schema):
+        return {
+            "type": "apiKey",
+            "in": "cookie",
+            "name": "refresh_token",
+            "description": "Cookie httpOnly emitido em POST /oauth/v1/login; enviado pelo navegador com credentials.",
+        }
