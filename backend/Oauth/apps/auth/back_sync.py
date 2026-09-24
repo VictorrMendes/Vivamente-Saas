@@ -108,8 +108,8 @@ def _try_send(row_id):
     try:
         row = IdentitySyncOutbox.objects.get(id=row_id)
         _send(row)
-    except Exception:
-        logger.exception("identity_sync: falha inesperada ao enviar evento")
+    except Exception as exc:
+        logger.error("identity_sync: falha inesperada error_type=%s", type(exc).__name__)
 
 
 def _due_for_retry(row, now):
@@ -121,6 +121,15 @@ def _due_for_retry(row, now):
 
 
 def _send(row):
+    if row.status != IdentitySyncOutbox.PENDING:
+        return False
+    if settings.IDENTITY_SYNC_TRANSPORT == "sqs":
+        from .identity_queue import publish
+        return publish(row)
+    return _send_http(row)
+
+
+def _send_http(row):
     url = (
         f"{settings.BACK_INTERNAL_URL}"
         f"/api/v1/internal/identity/users/{row.firebase_uid}"

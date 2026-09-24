@@ -45,6 +45,14 @@ DATABASES = {
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
+# The default preserves synchronous identity delivery until the operator enables SQS.
+IDENTITY_SYNC_TRANSPORT = os.environ.get("IDENTITY_SYNC_TRANSPORT", "http")
+if IDENTITY_SYNC_TRANSPORT not in {"http", "sqs"}:
+    raise ValueError("IDENTITY_SYNC_TRANSPORT deve ser http ou sqs.")
+IDENTITY_SYNC_QUEUE_NAME = os.environ.get("IDENTITY_SYNC_QUEUE_NAME", "vivamente-local-identity-sync")
+IDENTITY_SQS_ENDPOINT_URL = os.environ.get("AWS_ENDPOINT_URL", "")
+IDENTITY_SQS_REGION = os.environ.get("AWS_DEFAULT_REGION", "us-east-1")
+
 USE_TZ = True
 
 ALLOWED_ORIGINS = [

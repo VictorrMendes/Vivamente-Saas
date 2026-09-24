@@ -44,10 +44,12 @@ class IdentitySyncOutbox(models.Model):
     EVENT_TYPE_CHOICES = [(PUT, "PUT"), (DELETE, "DELETE")]
 
     PENDING = "PENDING"
+    QUEUED = "QUEUED"
     SENT = "SENT"
     FAILED = "FAILED"
     STATUS_CHOICES = [
         (PENDING, "Pending"),
+        (QUEUED, "Queued"),
         (SENT, "Sent"),
         (FAILED, "Failed"),
     ]
