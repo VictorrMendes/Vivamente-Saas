@@ -13,6 +13,8 @@ from apps.audit.services import log_action
 from apps.professionals.models import Professional
 from config.mixins import ProfessionalScopedQuerysetMixin
 from config.responses import envelope
+
+from .filters import AppointmentFilter
 from config.viewsets import EnvelopeModelViewSet
 
 from . import services
@@ -59,7 +61,7 @@ class AppointmentViewSet(ProfessionalScopedQuerysetMixin, EnvelopeModelViewSet):
     professional_id e client_id nao sao aliases de filtros.
     """
     queryset = Appointment.objects.select_related("professional", "client", "service")
-    filterset_fields = ["status", "professional", "client"]
+    filterset_class = AppointmentFilter
     ordering_fields = ["starts_at", "status"]
 
     def get_serializer_class(self):

@@ -41,19 +41,35 @@ def _validate_ownership(professional, client, service):
         raise ValidationError({"service": "Serviço não pertence a este profissional."})
 
 
-def _validate_package(professional, client, package):
+def _validate_package_ownership(professional, client, package):
     if package is None:
         return
     if package.professional_id != professional.id:
         raise ValidationError({"package": "Pacote não pertence a este profissional."})
     if package.client_id != client.id:
         raise ValidationError({"package": "Pacote não pertence a este cliente."})
+
+
+def _validate_package(professional, client, package):
+    if package is None:
+        return
+    _validate_package_ownership(professional, client, package)
     if package.status != Package.ACTIVE:
         raise ValidationError({"package": "Pacote não está ativo."})
     if package.is_expired():
         raise ValidationError({"package": "Pacote expirado."})
     if package.remaining_sessions <= 0:
         raise ValidationError({"package": "Pacote sem sessões restantes."})
+
+
+def _lock_package(package_id):
+    """All paths that reserve a session hold this lock until their write commits."""
+    if package_id is None:
+        return None
+    package = Package.objects.select_for_update().filter(pk=package_id).first()
+    if package is None:
+        raise ValidationError({"package": "Pacote não encontrado."})
+    return package
 
 
 def _notify_if_package_low(package):
@@ -91,6 +107,7 @@ _RECURRENCE_STEP = {
 }
 
 
+@transaction.atomic
 def create_appointment(user, serializer):
     """Cria a consulta; com recurrence/occurrences cria a série toda ou nada.
 
@@ -101,7 +118,9 @@ def create_appointment(user, serializer):
     occurrences = data.pop("occurrences", 1)
     client = data.get("client")
     service = data.get("service")
-    package = data.get("package")
+    package = _lock_package(data["package"].pk) if data.get("package") else None
+    if package is not None:
+        data["package"] = package
     starts_at = data["starts_at"]
     ends_at = data["ends_at"]
 
@@ -155,11 +174,15 @@ def _update_locked_appointment(serializer):
     ends_at = serializer.validated_data.get("ends_at", instance.ends_at)
 
     _validate_ownership(professional, client, service)
-    # So revalida o pacote quando ele esta sendo trocado nesta escrita - nao
-    # queremos que uma edicao sem relacao (ex.: so as `notes`) passe a falhar
-    # porque o pacote ja vinculado mudou de status depois.
+    package = serializer.validated_data.get("package", instance.package)
+    package = _lock_package(package.pk) if package is not None else None
     if "package" in serializer.validated_data:
-        _validate_package(professional, client, serializer.validated_data["package"])
+        serializer.validated_data["package"] = package
+    _validate_package_ownership(professional, client, package)
+    # An unchanged package already reserves this appointment's session.
+    # Revalidate availability only when assigning a different package.
+    if package is not None and package.pk != instance.package_id:
+        _validate_package(professional, client, package)
     _validate_no_overlap(professional, starts_at, ends_at, exclude_id=instance.id)
     try:
         with transaction.atomic():
@@ -196,8 +219,9 @@ def list_free_slots(professional):
 @transaction.atomic
 def transition_status(appointment, new_status):
     locked = Appointment.objects.select_for_update().get(pk=appointment.pk)
+    # The object supplied by the view may predate another committed PATCH.
+    appointment.refresh_from_db()
     if new_status == Appointment.IN_PROGRESS and locked.status == Appointment.IN_PROGRESS:
-        appointment.refresh_from_db()
         return appointment
     appointment.status = locked.status
     if new_status not in ALLOWED_TRANSITIONS.get(appointment.status, set()):
@@ -207,8 +231,8 @@ def transition_status(appointment, new_status):
     if appointment.status in (Appointment.CANCELLED, Appointment.DECLINED):
         # Cancelada/recusada não ocupava horário nem sessão: reabrir precisa de vaga de novo.
         _validate_no_overlap(appointment.professional, appointment.starts_at, appointment.ends_at, exclude_id=appointment.id)
-        if appointment.package_id and appointment.package.remaining_sessions <= 0:
-            raise ValidationError({"package": "Pacote sem sessões restantes."})
+        package = _lock_package(appointment.package_id)
+        _validate_package(appointment.professional, appointment.client, package)
     appointment.status = new_status
     fields = ["status", "confirmation_digest", "confirmation_expires_at"]
     appointment.confirmation_digest = ""

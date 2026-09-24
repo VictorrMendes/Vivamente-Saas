@@ -195,6 +195,15 @@ Campos de `Appointment`: `id, professional, client, service, package, starts_at,
 - `package`: id de um `Package` (§12), opcional — **bloqueia (400)** se o pacote estiver cancelado/concluído/expirado ou sem sessões restantes
 - **Sobreposição de horário é bloqueada** pelo próprio banco (não só pela API) — dois agendamentos do mesmo profissional nunca se sobrepõem, nem sob concorrência
 
+`PATCH /api/v1/appointments/{id}/reopen` reabre consultas canceladas/recusadas
+como `PENDING`; `/confirm` também permite reabri-las como `CONFIRMED`. Ambos
+revalidam horário e pacote: mesmo cliente/profissional, status `ACTIVE`, validade
+até o dia atual no fuso local (inclusive) e ao menos uma sessão disponível.
+Falhas retornam 400 sem alterar a consulta. Criação, troca de pacote e reabertura
+travam a linha do pacote até concluir a transação, impedindo reservar a última
+sessão duas vezes em operações simultâneas. Consultas concluídas ou em andamento
+não podem ser reabertas.
+
 Campos de `AvailabilitySlot`: `id, professional, starts_at, ends_at, is_blocked`.
 
 ---
@@ -218,6 +227,17 @@ Campos: `id, client, professional, appointment, content, recorded_at, author, cr
 
 ## 12. Pacotes de sessão — `packages`
 
+Cliente, serviço e plano vinculados devem pertencer ao mesmo profissional do
+pacote, inclusive em PATCH e em operações de ADMIN. Para terapeutas, referências
+a clientes/serviços/planos de outra conta são recusadas como registro não encontrado.
+`POST /api/v1/packages/assign` aplica o mesmo escopo para cliente e plano.
+Pacotes com consultas vinculadas não podem trocar de cliente ou profissional.
+
+Ao editar uma consulta, o pacote efetivo é validado contra cliente e profissional
+mesmo quando `package` não vem no PATCH. Para trocar de cliente, remova o pacote
+(`package: null`) ou informe um pacote válido do novo cliente. Reenviar o pacote
+já vinculado não consome outra sessão e não exige saldo adicional.
+
 | Método | Rota | Filtros/ordenação |
 |---|---|---|
 | GET/POST | `/api/v1/packages` | `?client=<id>`, `?status=`, `?ordering=created_at\|start_date` |
@@ -226,7 +246,7 @@ Campos: `id, client, professional, appointment, content, recorded_at, author, cr
 Campos: `id, professional, client, name, total_sessions, total_value, status, start_date, expiration_date, notes, used_sessions, remaining_sessions, created_at, updated_at`.
 
 - `status`: `ACTIVE` \| `COMPLETED` \| `CANCELLED`
-- `used_sessions`/`remaining_sessions` são **calculados em tempo real** a partir dos agendamentos vinculados (`Appointment.package`, excluindo cancelados) — não são um contador que alguém precisa atualizar manualmente, sempre refletem a agenda de verdade
+- `used_sessions`/`remaining_sessions` são **calculados em tempo real** a partir dos agendamentos vinculados (`Appointment.package`, excluindo cancelados e recusados) — não são um contador que alguém precisa atualizar manualmente, sempre refletem a agenda de verdade
 - Quando um agendamento vinculado a um pacote deixa `remaining_sessions <= 1`, o terapeuta recebe uma notificação automática ("Pacote quase no fim")
 
 ---

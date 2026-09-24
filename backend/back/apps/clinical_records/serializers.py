@@ -1,6 +1,8 @@
+import json
+
 from rest_framework import serializers
 
-from config.limits import CLINICAL_CONTENT_MAX
+from config.limits import CLINICAL_BLOCK_MAX, CLINICAL_CONTENT_MAX
 
 from .models import ClinicalRecord
 
@@ -34,3 +36,23 @@ class ClinicalRecordWriteSerializer(serializers.ModelSerializer):
         fields = CLINICAL_RECORD_FIELDS
         read_only_fields = ["id", "professional", "author", "created_at", "updated_at"]
         extra_kwargs = {"content": {"max_length": CLINICAL_CONTENT_MAX}}
+
+    def validate_content(self, value):
+        # O conteúdo é o JSON dos 4 blocos (ver frontend lib/clinicalContent.ts) ou texto puro de
+        # registros antigos. O limite vale por bloco, sobre o texto digitado: medir o JSON inteiro
+        # recusaria nota válida, já que cada quebra de linha ou aspas ocupa 2 caracteres nele.
+        try:
+            data = json.loads(value)
+        except ValueError:
+            data = None
+        if isinstance(data, dict):
+            for key, block in data.items():
+                if not isinstance(block, str):
+                    raise serializers.ValidationError("Formato de prontuário inválido.")
+                if len(block) > CLINICAL_BLOCK_MAX:
+                    raise serializers.ValidationError(
+                        f"O bloco \"{key}\" pode ter no máximo {CLINICAL_BLOCK_MAX} caracteres."
+                    )
+        elif len(value) > CLINICAL_BLOCK_MAX:
+            raise serializers.ValidationError(f"O texto pode ter no máximo {CLINICAL_BLOCK_MAX} caracteres.")
+        return value

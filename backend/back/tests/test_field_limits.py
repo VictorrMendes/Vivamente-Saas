@@ -1,3 +1,5 @@
+import json
+
 from django.test import SimpleTestCase
 
 from apps.appointments.serializers import AppointmentWriteSerializer
@@ -24,7 +26,6 @@ CASES = [
     (ServiceWriteSerializer, "description", limits.DESCRIPTION_MAX),
     (PaymentWriteSerializer, "description", limits.PAYMENT_DESCRIPTION_MAX),
     (ProfessionalWriteSerializer, "bio", limits.BIO_MAX),
-    (ClinicalRecordWriteSerializer, "content", limits.CLINICAL_CONTENT_MAX),
 ]
 
 
@@ -39,3 +40,32 @@ class TextFieldLimitTests(SimpleTestCase):
                 exact = serializer_class(data={field: "x" * limit})
                 exact.is_valid()
                 self.assertNotIn(field, exact.errors)
+
+
+class ClinicalContentLimitTests(SimpleTestCase):
+    """O limite do prontuário vale por bloco, sobre o texto digitado, e não sobre o JSON gravado."""
+
+    @staticmethod
+    def _errors(content):
+        serializer = ClinicalRecordWriteSerializer(data={"content": content})
+        serializer.is_valid()
+        return serializer.errors
+
+    def test_four_full_blocks_full_of_line_breaks_are_accepted(self):
+        block = chr(10) * limits.CLINICAL_BLOCK_MAX  # pior caso comum: cada quebra vira 2 caracteres no JSON
+        self.assertEqual(len(block), limits.CLINICAL_BLOCK_MAX)
+        content = json.dumps({key: block for key in ("evolucao", "pontosImportantes", "anotacoesCorriqueiras", "pontosAtencao")})
+        self.assertGreater(len(content), 250_000)  # o JSON passa do teto antigo, e não pode ser recusado
+        self.assertNotIn("content", self._errors(content))
+
+    def test_a_block_over_the_limit_is_rejected_with_its_name(self):
+        errors = self._errors(json.dumps({"evolucao": "x" * (limits.CLINICAL_BLOCK_MAX + 1)}))
+        self.assertIn("evolucao", str(errors["content"]))
+
+    def test_legacy_plain_text_and_absolute_ceiling(self):
+        self.assertNotIn("content", self._errors("x" * limits.CLINICAL_BLOCK_MAX))
+        self.assertIn("content", self._errors("x" * (limits.CLINICAL_BLOCK_MAX + 1)))
+        self.assertIn("content", self._errors("x" * (limits.CLINICAL_CONTENT_MAX + 1)))
+
+    def test_non_text_blocks_are_rejected(self):
+        self.assertIn("content", self._errors(json.dumps({"evolucao": {"a": 1}})))

@@ -1,9 +1,10 @@
 import random
 from datetime import timedelta
 
+from django.conf import settings
 from django.core.management import call_command
-from django.core.management.base import BaseCommand
-from django.db import transaction
+from django.core.management.base import BaseCommand, CommandError
+from django.db import connection, transaction
 from django.utils import timezone
 
 from apps.accounts.models import User
@@ -129,11 +130,22 @@ class Command(BaseCommand):
         "Nunca usar contra um banco de produção."
     )
 
+    def add_arguments(self, parser):
+        parser.add_argument("--confirm-reset", metavar="DATABASE_NAME",
+                            help="Confirma a exclusão dos dados informando o nome exato do banco de desenvolvimento.")
+
     def handle(self, *args, **options):
-        self.stdout.write("Limpando o banco (flush)...")
-        call_command("flush", interactive=False, verbosity=0)
+        if not settings.DEBUG:
+            raise CommandError("seed_demo_data é permitido somente em desenvolvimento (DEBUG=True).")
+        database_name = str(connection.settings_dict["NAME"])
+        if options.get("confirm_reset") != database_name:
+            raise CommandError("Operação destrutiva recusada. Confirme o banco de desenvolvimento com --confirm-reset DATABASE_NAME.")
+        if connection.vendor != "postgresql":
+            raise CommandError("A recriação atômica dos dados de demonstração requer PostgreSQL.")
 
         with transaction.atomic():
+            self.stdout.write("Limpando e recriando o banco de desenvolvimento confirmado...")
+            call_command("flush", interactive=False, verbosity=0)
             self._seed()
 
         self.stdout.write(self.style.SUCCESS("Dados de demonstração criados."))

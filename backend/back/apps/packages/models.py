@@ -70,4 +70,4 @@ class Package(models.Model):
         return max(self.total_sessions - self.used_sessions, 0)
 
     def is_expired(self):
-        return bool(self.expiration_date and self.expiration_date < timezone.now().date())
+        return bool(self.expiration_date and self.expiration_date < timezone.localdate())

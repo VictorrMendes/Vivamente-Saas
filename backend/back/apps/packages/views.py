@@ -44,7 +44,7 @@ class PackageViewSet(ProfessionalScopedQuerysetMixin, EnvelopeModelViewSet):
     @action(detail=False, methods=["post"])
     def assign(self, request):
         """Atribui um plano do catálogo a um cliente (cria o pacote dele)."""
-        serializer = AssignPlanSerializer(data=request.data)
+        serializer = AssignPlanSerializer(data=request.data, context=self.get_serializer_context())
         serializer.is_valid(raise_exception=True)
         package = services.assign_plan(
             request.user, serializer.validated_data["client"], serializer.validated_data["plan"],

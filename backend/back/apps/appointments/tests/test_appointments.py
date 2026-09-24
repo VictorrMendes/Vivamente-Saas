@@ -229,3 +229,32 @@ class PublicAvailableSlotsTests(APITestCase):
         self.therapist.save(update_fields=["active"])
         response = self.client.get("/api/v1/public/professionals/terapeuta-publica/available-slots")
         self.assertEqual(response.status_code, 404)
+
+
+class AppointmentPeriodFilterTests(AuthenticatedAPITestCase):
+    def setUp(self):
+        self.user = User.objects.create(firebase_uid="ther-f", email="f@teste.com", role=User.THERAPIST)
+        self.prof = Professional.objects.create(user=self.user, slug="terapeuta-f", full_name="F")
+        self.patient = Client.objects.create(professional=self.prof, name="Paciente")
+        base = timezone.make_aware(timezone.datetime(2027, 3, 31, 12, 0))
+        # 31/mar (fim do mês), 01/abr, 30/abr, 01/mai
+        for offset_days in (0, 1, 30, 31):
+            start = base + timedelta(days=offset_days)
+            Appointment.objects.create(professional=self.prof, client=self.patient, starts_at=start, ends_at=start + timedelta(minutes=50))
+        self.login(self.user)
+
+    def _days(self, query):
+        response = self.client.get(f"/api/v1/appointments?{query}")
+        self.assertEqual(response.status_code, 200)
+        return [row["starts_at"][:10] for row in response.json()["data"]]
+
+    def test_period_is_inclusive_on_both_ends(self):
+        self.assertEqual(self._days("starts_from=2027-04-01&starts_to=2027-04-30&ordering=starts_at"), ["2027-04-01", "2027-04-30"])
+
+    def test_open_ended_periods_and_no_filter(self):
+        self.assertEqual(len(self._days("starts_from=2027-04-30")), 2)
+        self.assertEqual(len(self._days("starts_to=2027-03-31")), 1)
+        self.assertEqual(len(self._days("")), 4)
+
+    def test_invalid_date_is_a_400(self):
+        self.assertEqual(self.client.get("/api/v1/appointments?starts_from=ontem").status_code, 400)

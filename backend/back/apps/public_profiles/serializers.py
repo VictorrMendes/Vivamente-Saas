@@ -1,6 +1,8 @@
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
+from config.limits import BIO_MAX
+
 from apps.professionals.models import Professional, Specialty
 from apps.professionals.serializers import SpecialtySerializer
 from apps.services.models import Service
@@ -53,3 +55,4 @@ class PublicProfileUpdateSerializer(serializers.ModelSerializer):
     class Meta:
         model = Professional
         fields = ["bio", "photo_url", "registration", "is_public", "specialty_ids"]
+        extra_kwargs = {"bio": {"max_length": BIO_MAX}}
