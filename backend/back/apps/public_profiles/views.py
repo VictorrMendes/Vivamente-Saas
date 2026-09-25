@@ -32,8 +32,8 @@ class PublicProfessionalProfileView(APIView):
 
 
 class PublicProfessionalListView(generics.ListAPIView):
-    """Catálogo público /terapeutas — só o que já é seguro expor em /[slug]
-    (docs/back.md seção 7), nunca reaproveita o serializer/queryset admin."""
+    """Catálogo público /terapeutas — só o que já é seguro expor em /[slug],
+    nunca reaproveita o serializer/queryset admin."""
 
     serializer_class = PublicProfessionalListSerializer
     permission_classes = [AllowAny]

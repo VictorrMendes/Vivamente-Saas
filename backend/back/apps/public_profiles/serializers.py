@@ -15,7 +15,7 @@ class PublicServiceSerializer(serializers.ModelSerializer):
 
 
 class PublicProfessionalSerializer(serializers.ModelSerializer):
-    """Somente o que pode aparecer na pagina publica /[slug] (docs/back.md secao 7):
+    """Somente o que pode aparecer na pagina publica /[slug]:
     nunca telefone pessoal, agenda interna ou dados de clientes."""
 
     specialties = SpecialtySerializer(many=True, read_only=True)

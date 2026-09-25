@@ -136,7 +136,7 @@ export const useAuthStore = defineStore('auth', {
 
     /**
      * Só em dev: monta uma sessão fake pra construir telas sem depender do
-     * Oauth/Back estarem no ar (docs, seção 11). Não roda em produção.
+     * Oauth/Back estarem no ar. Não roda em produção.
      * Usado extensivamente pelos testes (isolado, nunca toca rede) - não
      * mexer no contrato síncrono/sem-fetch daqui. Pra logar de verdade
      * contra um Back real com dados reais (sem Firebase disponível), ver

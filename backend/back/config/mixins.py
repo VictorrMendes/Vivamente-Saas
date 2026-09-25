@@ -16,7 +16,7 @@ def resolve_own_professional_or_403(user):
 
 
 class ProfessionalScopedQuerysetMixin:
-    """Isola o queryset por terapeuta dono do registro (docs/back.md secao 4).
+    """Isola o queryset por terapeuta dono do registro.
 
     O ViewSet define `professional_lookup` com o caminho, a partir do seu
     proprio model, ate o User dono (ex.: "professional__user" quando o model
