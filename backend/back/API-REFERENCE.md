@@ -186,9 +186,9 @@ Campos: `id, professional, lead, name, email, phone, birth_date, document, admin
 |---|---|---|---|
 | GET/POST/PATCH/DELETE | `/api/v1/availability` | terapeuta define os próprios horários; ADMIN, qualquer um | `?professional=`, `?is_blocked=`, `?ordering=starts_at` |
 | GET/POST/PATCH/DELETE | `/api/v1/appointments` | terapeuta gerencia os próprios; ADMIN, qualquer um | `?status=`, `?professional=`, `?client=`, `?ordering=starts_at\|status` |
-| PATCH | `/api/v1/appointments/{id}/confirm` \| `/cancel` \| `/complete` | idem | sem corpo; transições: `PENDING→CONFIRMED\|CANCELLED`, `CONFIRMED→COMPLETED\|CANCELLED` |
+| PATCH | `/api/v1/appointments/{id}/confirm` \| `/cancel` \| `/complete` \| `/no-show` | idem | sem corpo; transições: `PENDING→CONFIRMED\|CANCELLED`, `CONFIRMED→COMPLETED\|CANCELLED\|NO_SHOW`, `NO_SHOW→CONFIRMED` |
 
-Campos de `Appointment`: `id, professional, client, service, package, starts_at, ends_at, status, modality, call_link, price, notes, created_at`.
+Campos de `Appointment`: `id, professional, client, service, package, starts_at, ends_at, status, modality, call_link, price, notes, created_at, started_at, finished_at, confirmation_requested_at, confirmation_source`. Status: `PENDING`, `CONFIRMED`, `CANCELLED`, `COMPLETED`, `DECLINED`, `IN_PROGRESS`, `NO_SHOW`.
 
 - `modality`: `ONLINE` \| `IN_PERSON` \| `HYBRID` (opcional)
 - `call_link`: URL validada (opcional)
@@ -203,6 +203,10 @@ Falhas retornam 400 sem alterar a consulta. Criação, troca de pacote e reabert
 travam a linha do pacote até concluir a transação, impedindo reservar a última
 sessão duas vezes em operações simultâneas. Consultas concluídas ou em andamento
 não podem ser reabertas.
+
+`PATCH /api/v1/appointments/{id}/no-show` registra a falta do paciente (`status: "NO_SHOW"`). Só pode ser registrado em consultas que já estejam com status `CONFIRMED` e cujo horário de início já tenha passado (`starts_at <= agora`), conforme `services/transitions.py`. A falta consome a sessão do pacote vinculado e mantém o horário bloqueado na agenda. Para desfazer a falta, chame `PATCH /api/v1/appointments/{id}/confirm`, que restaura o status para `CONFIRMED` preservando a fonte de confirmação original; nenhuma outra transição é permitida diretamente a partir de `NO_SHOW`.
+
+Ao editar uma consulta (`PATCH /api/v1/appointments/{id}`), consultas após o início do atendimento (`IN_PROGRESS`, `COMPLETED` e `NO_SHOW`) só aceitam alteração nos campos `notes` e `price` (`services/scheduling.py`). Tentar alterar qualquer outro campo resulta em erro 400. Os erros de validação (400) retornam no formato RFC 9457 com o campo `detail` em texto puro no padrão `'campo: mensagem'`, separando múltiplos campos por `'; '` (`config/exceptions.py`).
 
 Campos de `AvailabilitySlot`: `id, professional, starts_at, ends_at, is_blocked`.
 
