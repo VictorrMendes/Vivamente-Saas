@@ -2,6 +2,7 @@ import { ref } from 'vue';
 import { backApi } from '@/services/api/client';
 import type { ApiEnvelope, PaginatedEnvelope } from '@/types/api';
 import type { Specialty } from '@/types/specialty';
+import { useAction, useLoadState } from './useRequestState';
 
 /**
  * Qualquer autenticado lê; só ADMIN cria/edita/apaga (o Back garante isso —
@@ -9,41 +10,33 @@ import type { Specialty } from '@/types/specialty';
  */
 export function useSpecialties() {
   const specialties = ref<Specialty[]>([]);
-  const loading = ref(false);
-  const error = ref<string | null>(null);
-  const saving = ref(false);
-  const saveError = ref<string | null>(null);
+  const list = useLoadState();
+  const save = useAction('Não foi possível criar a especialidade. Tente novamente.');
 
-  async function load() {
-    loading.value = true;
-    error.value = null;
-    try {
-      const res = await backApi<PaginatedEnvelope<Specialty>>('/api/v1/specialties?per_page=100');
-      specialties.value = res.data;
-    } catch {
-      error.value = 'Não foi possível carregar as especialidades. Tente novamente em instantes.';
-    } finally {
-      loading.value = false;
-    }
-  }
+  const load = () =>
+    list.run(
+      () => backApi<PaginatedEnvelope<Specialty>>('/api/v1/specialties?per_page=100'),
+      (res) => { specialties.value = res.data; },
+      'Não foi possível carregar as especialidades. Tente novamente em instantes.',
+    );
 
+  /** Devolve a especialidade criada, ou null se não conseguiu criar. */
   async function create(name: string) {
-    saveError.value = null;
-    saving.value = true;
-    try {
-      const res = await backApi<ApiEnvelope<Specialty>>('/api/v1/specialties', {
-        method: 'POST',
-        body: JSON.stringify({ name }),
-      });
-      specialties.value.push(res.data);
-      return res.data;
-    } catch {
-      saveError.value = 'Não foi possível criar a especialidade. Tente novamente.';
-      return null;
-    } finally {
-      saving.value = false;
-    }
+    const res = await save.run(() =>
+      backApi<ApiEnvelope<Specialty>>('/api/v1/specialties', { method: 'POST', body: JSON.stringify({ name }) }),
+    );
+    if (!res) return null;
+    specialties.value.push(res.data);
+    return res.data;
   }
 
-  return { specialties, loading, error, saving, saveError, load, create };
+  return {
+    specialties,
+    loading: list.loading,
+    error: list.error,
+    saving: save.pending,
+    saveError: save.error,
+    load,
+    create,
+  };
 }

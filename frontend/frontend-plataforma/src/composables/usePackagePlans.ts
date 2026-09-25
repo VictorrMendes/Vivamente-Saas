@@ -4,85 +4,76 @@ import { ApiError } from '@/services/api/errors';
 import { fetchAllPages } from '@/lib/fetchAllPages';
 import type { ApiEnvelope } from '@/types/api';
 import type { NewPackagePlan, PackagePlan } from '@/types/package';
+import { useAction, useLoadState } from './useRequestState';
 
 // O Back serializa total_value como string decimal, igual em Packages.
 function parsePlan(plan: PackagePlan): PackagePlan {
   return { ...plan, totalValue: Number(plan.totalValue) };
 }
 
+function toWirePlan(plan: NewPackagePlan) {
+  return { ...plan, totalValue: plan.totalValue.toFixed(2) };
+}
+
+const byName = (a: PackagePlan, b: PackagePlan) => a.name.localeCompare(b.name);
+
+// Recusa do Back (400) já vem em português e diz o que corrigir; qualquer outra falha, a mensagem genérica.
+const saveFailed = (err: unknown) =>
+  err instanceof ApiError && err.status === 400 ? err.message : 'Não foi possível salvar o pacote. Tente novamente.';
+
 /** Catálogo de planos do profissional: só modelos (sem cliente). */
 export function usePackagePlans() {
   const plans = ref<PackagePlan[]>([]);
-  const loading = ref(false);
-  const error = ref<string | null>(null);
-  const saving = ref(false);
+  const list = useLoadState();
   const saveError = ref<string | null>(null);
-  const removingId = ref<number | null>(null);
+  const save = useAction(saveFailed, saveError);
+  const removal = useAction('Não foi possível excluir o pacote. Tente novamente.', saveError);
 
-  async function load() {
-    loading.value = true;
-    error.value = null;
-    try {
-      plans.value = (await fetchAllPages<PackagePlan>('/api/v1/package-plans')).map(parsePlan);
-    } catch {
-      error.value = 'Não foi possível carregar os pacotes. Tente novamente em instantes.';
-    } finally {
-      loading.value = false;
-    }
-  }
+  const load = () =>
+    list.run(
+      () => fetchAllPages<PackagePlan>('/api/v1/package-plans'),
+      (all) => { plans.value = all.map(parsePlan); },
+      'Não foi possível carregar os pacotes. Tente novamente em instantes.',
+    );
 
+  /** Devolve o plano criado, ou null se não conseguiu salvar. */
   async function create(plan: NewPackagePlan) {
-    saveError.value = null;
-    saving.value = true;
-    try {
-      const res = await backApi<ApiEnvelope<PackagePlan>>('/api/v1/package-plans', {
-        method: 'POST',
-        body: JSON.stringify({ ...plan, totalValue: plan.totalValue.toFixed(2) }),
-      });
-      const created = parsePlan(res.data);
-      plans.value = [...plans.value, created].sort((a, b) => a.name.localeCompare(b.name));
-      return created;
-    } catch (err) {
-      saveError.value = err instanceof ApiError && err.status === 400 ? err.message : 'Não foi possível salvar o pacote. Tente novamente.';
-      return null;
-    } finally {
-      saving.value = false;
-    }
+    const res = await save.run(() =>
+      backApi<ApiEnvelope<PackagePlan>>('/api/v1/package-plans', { method: 'POST', body: JSON.stringify(toWirePlan(plan)) }),
+    );
+    if (!res) return null;
+    const created = parsePlan(res.data);
+    plans.value = [...plans.value, created].sort(byName);
+    return created;
   }
 
   async function update(id: number, plan: NewPackagePlan) {
-    saveError.value = null;
-    saving.value = true;
-    try {
-      const res = await backApi<ApiEnvelope<PackagePlan>>(`/api/v1/package-plans/${id}`, {
-        method: 'PATCH',
-        body: JSON.stringify({ ...plan, totalValue: plan.totalValue.toFixed(2) }),
-      });
-      const updated = parsePlan(res.data);
-      plans.value = plans.value.map((p) => (p.id === id ? updated : p)).sort((a, b) => a.name.localeCompare(b.name));
-      return true;
-    } catch (err) {
-      saveError.value = err instanceof ApiError && err.status === 400 ? err.message : 'Não foi possível salvar o pacote. Tente novamente.';
-      return false;
-    } finally {
-      saving.value = false;
-    }
+    const res = await save.run(() =>
+      backApi<ApiEnvelope<PackagePlan>>(`/api/v1/package-plans/${id}`, { method: 'PATCH', body: JSON.stringify(toWirePlan(plan)) }),
+    );
+    if (!res) return false;
+    const updated = parsePlan(res.data);
+    plans.value = plans.value.map((p) => (p.id === id ? updated : p)).sort(byName);
+    return true;
   }
 
   async function remove(id: number) {
-    saveError.value = null;
-    removingId.value = id;
-    try {
-      await backApi<void>(`/api/v1/package-plans/${id}`, { method: 'DELETE' });
-      plans.value = plans.value.filter((p) => p.id !== id);
-      return true;
-    } catch {
-      saveError.value = 'Não foi possível excluir o pacote. Tente novamente.';
-      return false;
-    } finally {
-      removingId.value = null;
-    }
+    const removed = await removal.run(() => backApi<void>(`/api/v1/package-plans/${id}`, { method: 'DELETE' }), id);
+    if (removed === null) return false;
+    plans.value = plans.value.filter((p) => p.id !== id);
+    return true;
   }
 
-  return { plans, loading, error, saving, saveError, removingId, load, create, update, remove };
+  return {
+    plans,
+    loading: list.loading,
+    error: list.error,
+    saving: save.pending,
+    saveError,
+    removingId: removal.pendingId,
+    load,
+    create,
+    update,
+    remove,
+  };
 }

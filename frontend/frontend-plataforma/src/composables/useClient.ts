@@ -4,105 +4,64 @@ import { fetchAllPages } from '@/lib/fetchAllPages';
 import type { ApiEnvelope } from '@/types/api';
 import type { Client } from '@/types/client';
 import type { Appointment } from '@/types/appointment';
+import { useAction, useLoadState } from './useRequestState';
 
 // O Back serializa price como string decimal (ou null), igual em Services/Packages/Payments.
 function parsePrice(appt: Appointment): Appointment {
   return { ...appt, price: appt.price != null ? Number(appt.price) : undefined };
 }
 
+type ClientPatch = Partial<Pick<Client, 'name' | 'email' | 'phone' | 'birthDate' | 'document' | 'administrativeNotes'>>;
+
 export function useClient() {
   const client = ref<Client | null>(null);
-  const loading = ref(false);
-  const showLoading = ref(false);
-  const error = ref<string | null>(null);
+  const detail = useLoadState();
 
   const appointments = ref<Appointment[]>([]);
-  const appointmentsLoading = ref(false);
-  const appointmentsError = ref<string | null>(null);
+  const appointmentsList = useLoadState();
 
-  const saving = ref(false);
-  const saveError = ref<string | null>(null);
-  const deleting = ref(false);
-  const deleteError = ref<string | null>(null);
+  const save = useAction('Não foi possível salvar as alterações. Tente novamente.');
+  const deletion = useAction('Não foi possível excluir este cliente. Tente novamente.');
 
-  async function load(id: number) {
-    loading.value = true;
-    error.value = null;
-    const delayTimer = setTimeout(() => {
-      if (loading.value) showLoading.value = true;
-    }, 300);
+  const load = (id: number) =>
+    detail.run(
+      () => backApi<ApiEnvelope<Client>>(`/api/v1/clients/${id}`),
+      (res) => { client.value = res.data; },
+      'Não foi possível carregar este cliente. Tente novamente em instantes.',
+    );
 
-    try {
-      const res = await backApi<ApiEnvelope<Client>>(`/api/v1/clients/${id}`);
-      client.value = res.data;
-    } catch {
-      error.value = 'Não foi possível carregar este cliente. Tente novamente em instantes.';
-    } finally {
-      clearTimeout(delayTimer);
-      loading.value = false;
-      showLoading.value = false;
-    }
-  }
+  const loadAppointments = (id: number) =>
+    appointmentsList.run(
+      () => fetchAllPages<Appointment>(`/api/v1/appointments?client=${id}`),
+      (all) => { appointments.value = all.map(parsePrice); },
+      'Não foi possível carregar os agendamentos deste cliente.',
+    );
 
-  async function loadAppointments(id: number) {
-    appointmentsLoading.value = true;
-    appointmentsError.value = null;
-    try {
-      appointments.value = (await fetchAllPages<Appointment>(`/api/v1/appointments?client=${id}`)).map(parsePrice);
-    } catch {
-      appointmentsError.value = 'Não foi possível carregar os agendamentos deste cliente.';
-    } finally {
-      appointmentsLoading.value = false;
-    }
-  }
-
-  async function update(
-    id: number,
-    patch: Partial<Pick<Client, 'name' | 'email' | 'phone' | 'birthDate' | 'document' | 'administrativeNotes'>>,
-  ) {
-    saveError.value = null;
-    saving.value = true;
-    try {
-      const res = await backApi<ApiEnvelope<Client>>(`/api/v1/clients/${id}`, {
-        method: 'PATCH',
-        body: JSON.stringify(patch),
-      });
-      client.value = res.data;
-      return true;
-    } catch {
-      saveError.value = 'Não foi possível salvar as alterações. Tente novamente.';
-      return false;
-    } finally {
-      saving.value = false;
-    }
+  async function update(id: number, patch: ClientPatch) {
+    const res = await save.run(() =>
+      backApi<ApiEnvelope<Client>>(`/api/v1/clients/${id}`, { method: 'PATCH', body: JSON.stringify(patch) }),
+    );
+    if (!res) return false;
+    client.value = res.data;
+    return true;
   }
 
   async function remove(id: number) {
-    deleteError.value = null;
-    deleting.value = true;
-    try {
-      await backApi<void>(`/api/v1/clients/${id}`, { method: 'DELETE' });
-      return true;
-    } catch {
-      deleteError.value = 'Não foi possível excluir este cliente. Tente novamente.';
-      return false;
-    } finally {
-      deleting.value = false;
-    }
+    return (await deletion.run(() => backApi<void>(`/api/v1/clients/${id}`, { method: 'DELETE' }))) !== null;
   }
 
   return {
     client,
-    loading,
-    showLoading,
-    error,
+    loading: detail.loading,
+    showLoading: detail.showLoading,
+    error: detail.error,
     appointments,
-    appointmentsLoading,
-    appointmentsError,
-    saving,
-    saveError,
-    deleting,
-    deleteError,
+    appointmentsLoading: appointmentsList.loading,
+    appointmentsError: appointmentsList.error,
+    saving: save.pending,
+    saveError: save.error,
+    deleting: deletion.pending,
+    deleteError: deletion.error,
     load,
     loadAppointments,
     update,
