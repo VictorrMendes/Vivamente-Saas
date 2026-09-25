@@ -39,6 +39,8 @@ class Appointment(models.Model):
     COMPLETED = "COMPLETED"
     DECLINED = "DECLINED"
     IN_PROGRESS = "IN_PROGRESS"
+    NO_SHOW = "NO_SHOW"
+    RELEASED_STATUSES = (CANCELLED, DECLINED)
     STATUS_CHOICES = [
         (PENDING, "Pendente"),
         (CONFIRMED, "Confirmado"),
@@ -46,6 +48,7 @@ class Appointment(models.Model):
         (COMPLETED, "Concluído"),
         (DECLINED, "Recusado"),
         (IN_PROGRESS, "Em atendimento"),
+        (NO_SHOW, "Faltou"),
     ]
 
     ONLINE = "ONLINE"
@@ -58,8 +61,6 @@ class Appointment(models.Model):
     service = models.ForeignKey(
         Service, on_delete=models.SET_NULL, null=True, blank=True, related_name="appointments"
     )
-    # Referencia por string pra evitar import circular: apps.packages.models
-    # nao importa Appointment (ver comentario la sobre used_sessions).
     package = models.ForeignKey(
         "packages.Package", on_delete=models.SET_NULL, null=True, blank=True, related_name="appointments"
     )

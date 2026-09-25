@@ -115,7 +115,10 @@ class ConfirmationSessionTests(AuthenticatedAPITestCase):
         second = self.client.patch(self.url + "/start")
         self.assertEqual(first.data["data"]["started_at"], second.data["data"]["started_at"])
         self.assertEqual(self.client.get(self.url).data["data"]["started_at"], first.data["data"]["started_at"])
-        self.assertEqual(self.client.patch(self.url, {"notes": "edit"}, format="json").status_code, 400)
+        # Em atendimento: observações e valor podem ser corrigidos, o horário não.
+        self.assertEqual(self.client.patch(self.url, {"notes": "edit"}, format="json").status_code, 200)
+        moved = (self.appt.starts_at + timedelta(hours=2)).isoformat()
+        self.assertEqual(self.client.patch(self.url, {"starts_at": moved}, format="json").status_code, 400)
         finished = self.client.patch(self.url + "/complete")
         self.assertEqual(finished.status_code, 200)
         self.assertIsNotNone(finished.data["data"]["finished_at"])
