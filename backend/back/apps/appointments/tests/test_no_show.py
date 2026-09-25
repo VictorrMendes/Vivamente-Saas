@@ -85,6 +85,16 @@ class NoShowTests(AuthenticatedAPITestCase):
         self.assertEqual(undone.status_code, 200)
         self.assertEqual(undone.json()["data"]["status"], Appointment.CONFIRMED)
 
+    def test_undo_keeps_who_confirmed(self):
+        # Desfazer a falta não é uma nova confirmação: quem confirmou continua sendo o paciente.
+        appt = self._appt()
+        appt.confirmation_source = "PATIENT"
+        appt.save()
+        self._no_show(appt)
+        self.assertEqual(self.client.patch(f"/api/v1/appointments/{appt.id}/confirm").status_code, 200)
+        appt.refresh_from_db()
+        self.assertEqual(appt.confirmation_source, "PATIENT")
+
     def test_notes_and_price_stay_editable_but_the_schedule_does_not(self):
         appt = self._appt()
         self._no_show(appt)

@@ -91,7 +91,8 @@ def transition_status(appointment, new_status):
     appointment.confirmation_digest = ""
     appointment.confirmation_expires_at = None
     fields = ["status", "confirmation_digest", "confirmation_expires_at"]
-    effect = _ENTRY_EFFECTS.get(new_status)
+    # Desfazer falta só devolve o status: não é uma nova confirmação (mantém quem confirmou).
+    effect = None if locked.status == Appointment.NO_SHOW else _ENTRY_EFFECTS.get(new_status)
     if effect:
         fields += effect(appointment)
     try:

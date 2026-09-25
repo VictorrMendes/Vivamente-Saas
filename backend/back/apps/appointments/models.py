@@ -61,6 +61,8 @@ class Appointment(models.Model):
     service = models.ForeignKey(
         Service, on_delete=models.SET_NULL, null=True, blank=True, related_name="appointments"
     )
+    # Referencia por string pra evitar import circular: apps.packages.models
+    # nao importa Appointment (ver comentario la sobre used_sessions).
     package = models.ForeignKey(
         "packages.Package", on_delete=models.SET_NULL, null=True, blank=True, related_name="appointments"
     )
