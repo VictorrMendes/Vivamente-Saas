@@ -11,6 +11,7 @@ const STATUS_AFTER_ACTION: Record<AppointmentAction, AppointmentStatus> = {
   complete: 'COMPLETED',
   start: 'IN_PROGRESS',
   reopen: 'PENDING',
+  'no-show': 'NO_SHOW',
 };
 
 // O Back serializa price como string decimal (ou null), igual em Services/Packages/Payments.

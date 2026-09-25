@@ -77,8 +77,14 @@ function usablePackage(clientId: number | '') {
 
 function applyPackage(pkg: Package | undefined) {
   form.package = pkg?.id ?? '';
-  form.service = pkg?.service ?? '';
-  form.price = pkg && pkg.totalSessions > 0 ? Math.round((pkg.totalValue / pkg.totalSessions) * 100) / 100 : 0;
+  if (pkg) {
+    form.service = pkg.service ?? '';
+    form.price = pkg.totalSessions > 0 ? Math.round((pkg.totalValue / pkg.totalSessions) * 100) / 100 : 0;
+  } else if (autofilledFrom.value) {
+    // Sem pacote, só desfaz o que o pacote anterior preencheu: serviço e valor digitados à mão ficam.
+    form.service = '';
+    form.price = 0;
+  }
   autofilledFrom.value = pkg ?? null;
 }
 
@@ -124,6 +130,11 @@ const recurrenceMax = computed(() => {
   const pkg = props.packages.find((p) => p.id === form.package);
   return Math.min(52, pkg ? pkg.remainingSessions : 52);
 });
+// Pacote com 1 sessão restante não comporta série (mínimo de 2); com poucas sessões, o total acompanha o saldo.
+watch(recurrenceMax, (max) => {
+  if (max < 2) form.recurrence = '';
+  else if (form.occurrences > max) form.occurrences = max;
+});
 
 // Link da chamada só se aplica a ONLINE/HYBRID — some ao trocar a modalidade,
 // senão um valor digitado antes ficaria escondido mas ainda seria enviado.
@@ -135,6 +146,8 @@ watch(
 );
 
 const showProfessionalField = computed(() => !props.initial && props.role === 'ADMIN');
+// Depois do início do atendimento só observações e valor mudam (o Back recusa o resto).
+const restricted = computed(() => ['IN_PROGRESS', 'COMPLETED', 'NO_SHOW'].includes(props.initial?.status ?? ''));
 
 const todayDateOnly = toDateOnly(now);
 const submitted = ref(false);
@@ -201,7 +214,8 @@ function handleSubmit() {
           :id="fieldId('client')"
           v-model="form.client"
           required
-          class="h-10 rounded-md border border-border bg-surface px-3 text-body text-text focus-visible:border-primary-600"
+          :disabled="restricted"
+          class="h-10 rounded-md border border-border bg-surface px-3 text-body text-text focus-visible:border-primary-600 disabled:opacity-60"
         >
           <option value="" disabled>Selecione…</option>
           <option v-for="c in clients" :key="c.id" :value="c.id">{{ c.name }}</option>
@@ -212,7 +226,8 @@ function handleSubmit() {
         <select
           :id="fieldId('service')"
           v-model="form.service"
-          class="h-10 rounded-md border border-border bg-surface px-3 text-body text-text focus-visible:border-primary-600"
+          :disabled="restricted"
+          class="h-10 rounded-md border border-border bg-surface px-3 text-body text-text focus-visible:border-primary-600 disabled:opacity-60"
         >
           <option value="">Nenhum</option>
           <option v-for="s in services" :key="s.id" :value="s.id">{{ s.name }}</option>
@@ -223,7 +238,7 @@ function handleSubmit() {
         <select
           :id="fieldId('package')"
           v-model="form.package"
-          :disabled="!form.client"
+          :disabled="!form.client || restricted"
           class="h-10 rounded-md border border-border bg-surface px-3 text-body text-text focus-visible:border-primary-600 disabled:cursor-not-allowed disabled:opacity-50"
         >
           <option value="">Nenhum</option>
@@ -247,7 +262,8 @@ function handleSubmit() {
         <select
           :id="fieldId('modality')"
           v-model="form.modality"
-          class="h-10 rounded-md border border-border bg-surface px-3 text-body text-text focus-visible:border-primary-600"
+          :disabled="restricted"
+          class="h-10 rounded-md border border-border bg-surface px-3 text-body text-text focus-visible:border-primary-600 disabled:opacity-60"
         >
           <option v-for="(label, value) in APPOINTMENT_MODALITY_LABEL" :key="value" :value="value">{{ label }}</option>
         </select>
@@ -263,6 +279,7 @@ function handleSubmit() {
           type="date"
           :min="!initial ? todayDateOnly : undefined"
           required
+          :disabled="restricted"
           class="h-10 rounded-md border border-border bg-surface px-3 text-body text-text focus-visible:border-primary-600"
         />
       </div>
@@ -273,6 +290,7 @@ function handleSubmit() {
           v-model="form.startTime"
           type="time"
           required
+          :disabled="restricted"
           class="h-10 rounded-md border border-border bg-surface px-3 text-body text-text focus-visible:border-primary-600"
         />
       </div>
@@ -283,6 +301,7 @@ function handleSubmit() {
           v-model="form.endTime"
           type="time"
           required
+          :disabled="restricted"
           class="h-10 rounded-md border border-border bg-surface px-3 text-body text-text focus-visible:border-primary-600"
         />
       </div>
@@ -305,7 +324,8 @@ function handleSubmit() {
         <select
           :id="fieldId('recurrence')"
           v-model="form.recurrence"
-          class="h-10 rounded-md border border-border bg-surface px-3 text-body text-text focus-visible:border-primary-600"
+          :disabled="recurrenceMax < 2"
+          class="h-10 rounded-md border border-border bg-surface px-3 text-body text-text focus-visible:border-primary-600 disabled:cursor-not-allowed disabled:opacity-50"
         >
           <option value="">Não repete</option>
           <option v-for="(label, value) in RECURRENCE_LABEL" :key="value" :value="value">{{ label }}</option>
@@ -322,10 +342,16 @@ function handleSubmit() {
           class="h-10 w-28 rounded-md border border-border bg-surface px-3 text-body text-text focus-visible:border-primary-600"
         />
       </div>
-      <p v-if="form.recurrence" class="pb-2 text-body-sm text-text-muted">
+      <p v-if="recurrenceMax < 2" class="pb-2 text-body-sm text-text-muted">
+        O pacote escolhido tem só 1 sessão restante: não dá para repetir a consulta.
+      </p>
+      <p v-else-if="form.recurrence" class="pb-2 text-body-sm text-text-muted">
         Mesmo dia da semana e horário, contando esta consulta.
       </p>
     </div>
+    <p v-if="restricted" class="rounded-md bg-surface-sunken px-3 py-2 text-body-sm text-text-muted">
+      {{ initial?.status === 'NO_SHOW' ? 'A consulta foi registrada como falta' : 'O atendimento já começou' }}: horário, cliente, serviço e pacote não mudam mais. Você pode ajustar o valor e as observações.
+    </p>
     <p v-if="!initial && autofilledFrom" class="text-body-sm text-text-muted">
       Serviço e valor preenchidos pelo pacote “{{ autofilledFrom.name }}” — pode ajustar.
     </p>
