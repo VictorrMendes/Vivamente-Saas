@@ -17,7 +17,7 @@ class SessionLimitTests(TestCase):
         self.user = OauthUser.objects.create(firebase_uid="limits", email="limits@example.com", role="THERAPIST")
         self.tokens = {"idToken": "test-id", "refreshToken": "test-refresh", "firebase_uid": "limits", "expiresIn": 3600}
 
-    @patch("apps.auth.views.services.login_with_password", side_effect=services.FirebaseAuthError("bad credentials"))
+    @patch("apps.auth.services.login_with_password", side_effect=services.FirebaseAuthError("bad credentials"))
     def test_forwarded_header_cannot_bypass_login_limit(self, login):
         self.assertEqual(settings.REST_FRAMEWORK.get("NUM_PROXIES"), 0)
         codes = [self.client.post("/oauth/v1/login", {"email": "limits@example.com", "password": "invalid"},
@@ -25,7 +25,7 @@ class SessionLimitTests(TestCase):
         self.assertEqual(codes, [401] * 5 + [429])
         self.assertEqual(login.call_count, 5)
 
-    @patch("apps.auth.views.services.refresh_id_token")
+    @patch("apps.auth.services.refresh_id_token")
     @patch("apps.auth.services.verify_id_token")
     def test_refresh_limits_calls_before_firebase_even_with_bearer_and_rotating_headers(self, verify, refresh):
         refresh.return_value = self.tokens
@@ -38,8 +38,8 @@ class SessionLimitTests(TestCase):
         self.assertIn("Retry-After", responses[-1])
 
     @override_settings(REFRESH_COOKIE_MAX_AGE=86400)
-    @patch("apps.auth.views.services.refresh_id_token")
-    @patch("apps.auth.views.services.login_with_password")
+    @patch("apps.auth.services.refresh_id_token")
+    @patch("apps.auth.services.login_with_password")
     def test_login_and_refresh_set_persistent_secure_cookie(self, login, refresh):
         login.return_value = refresh.return_value = self.tokens
         responses = [self.client.post("/oauth/v1/login", {"email": "limits@example.com", "password": "test-only"}, format="json"),
