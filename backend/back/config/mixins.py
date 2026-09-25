@@ -1,4 +1,4 @@
-from rest_framework.exceptions import PermissionDenied
+from rest_framework.exceptions import PermissionDenied, ValidationError
 
 from apps.accounts.models import User
 from apps.professionals.models import Professional
@@ -13,6 +13,21 @@ def resolve_own_professional_or_403(user):
     if professional is None:
         raise PermissionDenied("Você precisa ter um perfil profissional antes de gerenciar este recurso.")
     return professional
+
+
+NOT_FOUND = "Registro não encontrado."
+
+
+def ensure_owned(professional, client, appointment=None):
+    """Confere que client e appointment são do profissional (e o appointment, do client).
+    O de outro profissional responde como id inexistente, para a API não revelar que ele existe."""
+    if client.professional_id != professional.id:
+        raise ValidationError({"client": NOT_FOUND})
+    if appointment is not None:
+        if appointment.professional_id != professional.id:
+            raise ValidationError({"appointment": NOT_FOUND})
+        if appointment.client_id != client.id:
+            raise ValidationError({"appointment": "Agendamento não pertence a este cliente."})
 
 
 class ProfessionalScopedQuerysetMixin:

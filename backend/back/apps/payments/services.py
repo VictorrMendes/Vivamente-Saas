@@ -4,7 +4,7 @@ from rest_framework.exceptions import ValidationError
 
 from apps.accounts.models import User
 from apps.notifications.models import Notification
-from config.mixins import resolve_own_professional_or_403
+from config.mixins import ensure_owned, resolve_own_professional_or_403
 
 from .models import Payment
 
@@ -13,16 +13,6 @@ ALLOWED_TRANSITIONS = {
     Payment.PAID: set(),
     Payment.CANCELLED: set(),
 }
-
-
-def _validate_ownership(professional, client, appointment):
-    if client.professional_id != professional.id:
-        raise ValidationError({"client": "Cliente não pertence a este profissional."})
-    if appointment is not None:
-        if appointment.professional_id != professional.id:
-            raise ValidationError({"appointment": "Agendamento não pertence a este profissional."})
-        if appointment.client_id != client.id:
-            raise ValidationError({"appointment": "Agendamento não pertence a este cliente."})
 
 
 def _generate_receipt_number(instance):
@@ -37,7 +27,7 @@ def create_payment(user, serializer):
         professional = serializer.validated_data["professional"]
     else:
         professional = resolve_own_professional_or_403(user)
-    _validate_ownership(professional, client, appointment)
+    ensure_owned(professional, client=client, appointment=appointment)
 
     extra = {"professional": professional}
     if serializer.validated_data.get("status") == Payment.PAID and "paid_at" not in serializer.validated_data:
@@ -59,7 +49,7 @@ def update_payment(serializer):
     instance = serializer.instance
     client = serializer.validated_data.get("client", instance.client)
     appointment = serializer.validated_data.get("appointment", instance.appointment)
-    _validate_ownership(instance.professional, client, appointment)
+    ensure_owned(instance.professional, client=client, appointment=appointment)
 
     new_status = serializer.validated_data.get("status")
     extra = {}

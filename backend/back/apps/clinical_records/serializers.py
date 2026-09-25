@@ -3,6 +3,7 @@ import json
 from rest_framework import serializers
 
 from config.limits import CLINICAL_BLOCK_MAX, CLINICAL_CONTENT_MAX
+from config.mixins import NOT_FOUND
 
 from .models import ClinicalRecord
 
@@ -35,7 +36,11 @@ class ClinicalRecordWriteSerializer(serializers.ModelSerializer):
         model = ClinicalRecord
         fields = CLINICAL_RECORD_FIELDS
         read_only_fields = ["id", "professional", "author", "created_at", "updated_at"]
-        extra_kwargs = {"content": {"max_length": CLINICAL_CONTENT_MAX}}
+        extra_kwargs = {
+            "content": {"max_length": CLINICAL_CONTENT_MAX},
+            "client": {"error_messages": {"does_not_exist": NOT_FOUND}},
+            "appointment": {"error_messages": {"does_not_exist": NOT_FOUND}},
+        }
 
     def validate_content(self, value):
         # O conteúdo é o JSON dos 4 blocos (ver frontend lib/clinicalContent.ts) ou texto puro de
