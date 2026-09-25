@@ -65,6 +65,20 @@ describe('ProfissionaisPage — busca de conta por e-mail', () => {
     expect(submit.attributes('disabled')).toBeUndefined();
   });
 
+  it('só oferece contas ativas de terapeuta (o Back recusa ADMIN e inativo)', async () => {
+    const fetchMock = stubFetch({ count: 0 });
+    vi.stubGlobal('fetch', fetchMock);
+    const wrapper = await renderPage();
+    await wrapper.find('button').trigger('click'); // "+ Novo profissional"
+
+    await wrapper.find('#prof-user-search').setValue('ana');
+    await vi.waitFor(() => expect(fetchMock.mock.calls.some(([u]) => String(u).includes('/api/v1/users'))).toBe(true));
+
+    const url = new URL(String(fetchMock.mock.calls.find(([u]) => String(u).includes('/api/v1/users'))![0]), 'http://x');
+    expect(url.searchParams.get('role')).toBe('THERAPIST');
+    expect(url.searchParams.get('active')).toBe('true');
+  });
+
   it('pré-preenche e-mail/nome vindos da fila institucional via query string', async () => {
     const calls = { count: 0 };
     vi.stubGlobal('fetch', stubFetch(calls));

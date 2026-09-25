@@ -47,6 +47,22 @@ class ProfessionalIsolationTests(AuthenticatedAPITestCase):
         self.assertEqual(response.status_code, 201)
         self.assertIn("id", response.json()["data"])
 
+    def test_admin_cannot_link_professional_to_admin_or_inactive_user(self):
+        inactive = User.objects.create(firebase_uid="ther-x", email="x@teste.com", role=User.THERAPIST, active=False)
+        other_admin = User.objects.create(firebase_uid="admin-2", email="admin2@teste.com", role=User.ADMIN)
+        self.login(self.admin)
+        for user in (inactive, other_admin):
+            with self.subTest(user=user.email):
+                response = self.client.post(
+                    "/api/v1/professionals", {"user": user.id, "slug": "novo", "full_name": "Novo"}, format="json"
+                )
+                self.assertEqual(response.status_code, 400)
+                response = self.client.patch(f"/api/v1/professionals/{self.prof_a.id}", {"user": user.id}, format="json")
+                self.assertEqual(response.status_code, 400)
+        self.assertFalse(Professional.objects.filter(slug="novo").exists())
+        self.prof_a.refresh_from_db()
+        self.assertEqual(self.prof_a.user_id, self.therapist_a.id)
+
     def test_therapist_can_update_own_professional(self):
         self.login(self.therapist_a)
         response = self.client.patch(

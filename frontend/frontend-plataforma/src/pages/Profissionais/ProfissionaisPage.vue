@@ -149,11 +149,11 @@ onMounted(() => {
                 class="w-full rounded px-2 py-1 text-left text-caption text-text hover:bg-surface"
                 @click="selectUser(user)"
               >
-                {{ user.email }} <span class="text-text-muted">({{ user.role }}{{ user.active ? '' : ', inativo' }})</span>
+                {{ user.email }} <span class="text-text-muted">({{ user.role }})</span>
               </button>
             </li>
           </ul>
-          <p v-else-if="userSearch.trim() && !selectedUser" class="mt-1 text-caption text-text-muted">Nenhuma conta encontrada com esse e-mail.</p>
+          <p v-else-if="userSearch.trim() && !selectedUser" class="mt-1 text-caption text-text-muted">Nenhuma conta ativa de terapeuta encontrada com esse e-mail.</p>
         </div>
         <div>
           <label for="prof-slug" class="mb-1 block text-label uppercase tracking-label text-text-muted">Slug (URL pública)</label>

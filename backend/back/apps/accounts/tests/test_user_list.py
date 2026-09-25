@@ -43,3 +43,11 @@ class UserListViewTests(AuthenticatedAPITestCase):
         body = response.json()
         self.assertIn("pagination", body)
         self.assertEqual(len(body["data"]), 3)
+
+    def test_professional_picker_filter_returns_only_active_therapists(self):
+        # Filtro usado pelo seletor de conta em ProfissionaisPage.vue (useUserLookup).
+        User.objects.create(firebase_uid="ther-3", email="inativa@teste.com", role=User.THERAPIST, active=False)
+        self.login(self.admin)
+        response = self.client.get("/api/v1/users?search=teste.com&role=THERAPIST&active=true")
+        emails = {u["email"] for u in response.json()["data"]}
+        self.assertEqual(emails, {"ana.terapeuta@teste.com", "outra@teste.com"})

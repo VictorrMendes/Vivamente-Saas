@@ -2,6 +2,8 @@ from rest_framework import serializers
 
 from config.limits import BIO_MAX
 
+from apps.accounts.models import User
+
 from .models import Professional, Specialty
 
 
@@ -56,6 +58,12 @@ class ProfessionalWriteSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = ["id", "created_at", "updated_at"]
         extra_kwargs = {"bio": {"max_length": BIO_MAX}}
+
+    def validate_user(self, user):
+        # Profissional e sempre a conta de um terapeuta que consegue entrar (ADMIN nao atende; inativo nao loga).
+        if user.role == User.ADMIN or not user.active:
+            raise serializers.ValidationError("Escolha uma conta de terapeuta ativa.")
+        return user
 
 
 class ProfessionalSelfUpdateSerializer(ProfessionalWriteSerializer):
