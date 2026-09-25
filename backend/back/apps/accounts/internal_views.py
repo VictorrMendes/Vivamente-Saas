@@ -4,12 +4,12 @@ from rest_framework import exceptions
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.audit.services import log_action
 from config.responses import envelope
 from config.schema import ProblemSerializer
 
+from . import services
 from .internal_auth import HasIdentitySyncScope, ServiceJWTAuthentication
-from .models import IdentitySyncRequestLog, User
+from .models import IdentitySyncRequestLog
 from .serializers import (
     IdentitySyncDeleteSerializer,
     IdentitySyncSerializer,
@@ -34,12 +34,6 @@ _INTERNAL_HEADERS = [
 ]
 
 
-class VersionConflict(exceptions.APIException):
-    status_code = 409
-    default_detail = "Evento de identidade desatualizado (version <= aplicada)."
-    default_code = "conflict"
-
-
 def _require_headers(request):
     idempotency_key = request.headers.get("Idempotency-Key")
     request_id = request.headers.get("X-Request-Id")
@@ -50,17 +44,48 @@ def _require_headers(request):
     return idempotency_key, request_id
 
 
-def _cached_response_or_raise(idempotency_key):
-    """Duas requests com a MESMA Idempotency-Key podem passar pelo check de
-    cache antes de qualquer uma commitar (race). A unique constraint em
-    IdentitySyncRequestLog.idempotency_key pega isso na gravacao final -
-    aqui so buscamos a resposta que a vencedora da corrida gravou."""
+def _cached_response(idempotency_key):
     cached = IdentitySyncRequestLog.objects.filter(
         idempotency_key=idempotency_key
     ).first()
+    if cached is None:
+        return None
+    return Response(cached.response_body, status=cached.response_status)
+
+
+def _idempotent(request, firebase_uid, method, serializer_class, apply):
+    """Esqueleto comum do PUT/DELETE: headers, resposta ja gravada para a Idempotency-Key, validacao,
+    e `apply(data, request_id) -> (status, body)` na mesma transacao que grava o IdentitySyncRequestLog."""
+    idempotency_key, request_id = _require_headers(request)
+
+    cached = _cached_response(idempotency_key)
     if cached is not None:
-        return Response(cached.response_body, status=cached.response_status)
-    raise
+        return cached
+
+    serializer = serializer_class(data=request.data)
+    serializer.is_valid(raise_exception=True)
+
+    try:
+        with transaction.atomic():
+            status_code, body = apply(serializer.validated_data, request_id)
+            IdentitySyncRequestLog.objects.create(
+                idempotency_key=idempotency_key,
+                firebase_uid=firebase_uid,
+                method=method,
+                response_status=status_code,
+                response_body=body,
+            )
+    except IntegrityError:
+        # Duas requests com a MESMA Idempotency-Key podem passar pelo check de
+        # cache antes de qualquer uma commitar (race). A unique constraint em
+        # IdentitySyncRequestLog.idempotency_key pega isso na gravacao final -
+        # aqui so buscamos a resposta que a vencedora da corrida gravou.
+        cached = _cached_response(idempotency_key)
+        if cached is None:
+            raise
+        return cached
+
+    return Response(body, status=status_code)
 
 
 class IdentityUserSyncView(APIView):
@@ -91,86 +116,12 @@ class IdentityUserSyncView(APIView):
         ),
     )
     def put(self, request, firebase_uid):
-        idempotency_key, request_id = _require_headers(request)
+        def apply(data, request_id):
+            user, status_code = services.apply_identity_put(firebase_uid, data, request_id)
+            body = envelope(UserSerializer(user).data, request) if status_code != 204 else None
+            return status_code, body
 
-        cached = IdentitySyncRequestLog.objects.filter(
-            idempotency_key=idempotency_key
-        ).first()
-        if cached is not None:
-            return Response(cached.response_body, status=cached.response_status)
-
-        serializer = IdentitySyncSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-        data = serializer.validated_data
-
-        try:
-            with transaction.atomic():
-                user = User.objects.select_for_update().filter(
-                    firebase_uid=firebase_uid
-                ).first()
-
-                if user is None:
-                    user = User.objects.create(
-                        firebase_uid=firebase_uid,
-                        email=data["email"],
-                        role=data["role"],
-                        active=data["active"],
-                        identity_version=data["version"],
-                    )
-                    status_code = 201
-                elif data["version"] <= user.identity_version:
-                    raise VersionConflict()
-                else:
-                    changed = (
-                        user.email != data["email"]
-                        or user.role != data["role"]
-                        or user.active != data["active"]
-                    )
-                    user.identity_version = data["version"]
-                    if changed:
-                        user.email = data["email"]
-                        user.role = data["role"]
-                        user.active = data["active"]
-                        user.save(
-                            update_fields=[
-                                "email", "role", "active", "identity_version"
-                            ]
-                        )
-                        status_code = 200
-                    else:
-                        user.save(update_fields=["identity_version"])
-                        status_code = 204
-
-                body = (
-                    envelope(UserSerializer(user).data, request)
-                    if status_code != 204
-                    else None
-                )
-
-                log_action(
-                    user,
-                    "identity_sync_put",
-                    "user",
-                    user.id,
-                    metadata={
-                        "role": data["role"],
-                        "active": data["active"],
-                        "version": data["version"],
-                        "request_id": request_id,
-                    },
-                )
-
-                IdentitySyncRequestLog.objects.create(
-                    idempotency_key=idempotency_key,
-                    firebase_uid=firebase_uid,
-                    method="PUT",
-                    response_status=status_code,
-                    response_body=body,
-                )
-        except IntegrityError:
-            return _cached_response_or_raise(idempotency_key)
-
-        return Response(body, status=status_code)
+        return _idempotent(request, firebase_uid, "PUT", IdentitySyncSerializer, apply)
 
     @extend_schema(
         tags=["internal-identity-sync"],
@@ -183,65 +134,8 @@ class IdentityUserSyncView(APIView):
         ),
     )
     def delete(self, request, firebase_uid):
-        idempotency_key, request_id = _require_headers(request)
+        def apply(data, request_id):
+            _, status_code = services.apply_identity_delete(firebase_uid, data, request_id)
+            return status_code, None
 
-        cached = IdentitySyncRequestLog.objects.filter(
-            idempotency_key=idempotency_key
-        ).first()
-        if cached is not None:
-            return Response(cached.response_body, status=cached.response_status)
-
-        serializer = IdentitySyncDeleteSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-        data = serializer.validated_data
-
-        try:
-            with transaction.atomic():
-                user = User.objects.select_for_update().filter(
-                    firebase_uid=firebase_uid
-                ).first()
-
-                if user is None:
-                    # Tombstone: nunca existiu localmente, mas registramos a
-                    # version mesmo assim - sem isso, um PUT atrasado (fora
-                    # de ordem) com version menor chegaria depois e
-                    # ressuscitaria um usuario que o Oauth ja deletou.
-                    user = User.objects.create(
-                        firebase_uid=firebase_uid,
-                        email="",
-                        role=User.THERAPIST,
-                        active=False,
-                        identity_version=data["version"],
-                    )
-                    status_code = 204
-                elif data["version"] <= user.identity_version:
-                    raise VersionConflict()
-                elif not user.active:
-                    user.identity_version = data["version"]
-                    user.save(update_fields=["identity_version"])
-                    status_code = 204
-                else:
-                    user.active = False
-                    user.identity_version = data["version"]
-                    user.save(update_fields=["active", "identity_version"])
-                    status_code = 200
-
-                log_action(
-                    user,
-                    "identity_sync_delete",
-                    "user",
-                    user.id,
-                    metadata={"version": data["version"], "request_id": request_id},
-                )
-
-                IdentitySyncRequestLog.objects.create(
-                    idempotency_key=idempotency_key,
-                    firebase_uid=firebase_uid,
-                    method="DELETE",
-                    response_status=status_code,
-                    response_body=None,
-                )
-        except IntegrityError:
-            return _cached_response_or_raise(idempotency_key)
-
-        return Response(status=status_code)
+        return _idempotent(request, firebase_uid, "DELETE", IdentitySyncDeleteSerializer, apply)

@@ -3,12 +3,14 @@ from datetime import timedelta
 from unittest.mock import Mock, patch
 
 import jwt
+from django.db import IntegrityError
 from django.test import override_settings
 from django.utils import timezone
 from rest_framework.test import APITestCase
 
 from apps.accounts.internal_auth import SERVICE_AUDIENCE, SERVICE_ISSUER
 from apps.accounts.models import IdentitySyncRequestLog, User
+from apps.audit.models import AuditLog
 
 URL_TMPL = "/api/v1/internal/identity/users/{uid}"
 
@@ -366,3 +368,66 @@ class FirebaseAuthDeniesUnknownOrInactiveTests(APITestCase):
             self.client.credentials(HTTP_AUTHORIZATION="Bearer whatever")
             response = self.client.get("/api/v1/me")
         self.assertEqual(response.status_code, 401)
+
+
+@override_settings(INTERNAL_SERVICE_JWT_PUBLIC_KEY=TEST_PUBLIC_KEY)
+class IdentitySyncSideEffectsTests(APITestCase):
+    """Trava do que cada chamada grava além do User: auditoria e registro de idempotência."""
+
+    def setUp(self):
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {_service_token()}")
+
+    def _call(self, method, uid, body, key):
+        return getattr(self.client, method)(
+            URL_TMPL.format(uid=uid), body, format="json",
+            HTTP_IDEMPOTENCY_KEY=key, HTTP_X_REQUEST_ID="req-9",
+        )
+
+    def test_put_records_audit_and_idempotency_log(self):
+        response = self._call("put", "uid-1", _payload(version=3), "key-put")
+        user = User.objects.get(firebase_uid="uid-1")
+        audit = AuditLog.objects.get(action="identity_sync_put")
+        self.assertEqual((audit.user_id, audit.resource, audit.resource_id), (user.id, "user", str(user.id)))
+        self.assertEqual(audit.metadata, {"role": "THERAPIST", "active": True, "version": 3, "request_id": "req-9"})
+        log = IdentitySyncRequestLog.objects.get(idempotency_key="key-put")
+        self.assertEqual((log.firebase_uid, log.method, log.response_status), ("uid-1", "PUT", 201))
+        self.assertEqual(log.response_body, response.json())
+
+    def test_delete_records_audit_and_idempotency_log(self):
+        user = User.objects.create(firebase_uid="uid-1", email="a@x.com", role="THERAPIST", active=True)
+        response = self._call("delete", "uid-1", {"version": 2, "occurred_at": "2026-09-03T21:30:00Z"}, "key-del")
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(response.content)
+        audit = AuditLog.objects.get(action="identity_sync_delete")
+        self.assertEqual((audit.user_id, audit.metadata), (user.id, {"version": 2, "request_id": "req-9"}))
+        log = IdentitySyncRequestLog.objects.get(idempotency_key="key-del")
+        self.assertEqual((log.method, log.response_status, log.response_body), ("DELETE", 200, None))
+
+    def test_delete_concurrent_same_key_returns_winners_response(self):
+        IdentitySyncRequestLog.objects.create(
+            idempotency_key="key-race", firebase_uid="uid-1", method="DELETE", response_status=204, response_body=None,
+        )
+        real_filter = IdentitySyncRequestLog.objects.filter
+        calls = {"n": 0}
+
+        def fake_filter(*args, **kwargs):
+            calls["n"] += 1
+            if calls["n"] == 1:
+                empty = Mock()
+                empty.first.return_value = None
+                return empty
+            return real_filter(*args, **kwargs)
+
+        with patch("apps.accounts.internal_views.IdentitySyncRequestLog.objects.filter", side_effect=fake_filter):
+            response = self._call("delete", "uid-1", {"version": 1, "occurred_at": "2026-09-03T21:30:00Z"}, "key-race")
+        self.assertEqual(response.status_code, 204)
+
+    def test_integrity_error_without_cached_response_is_not_swallowed(self):
+        with patch(
+            "apps.accounts.internal_views.IdentitySyncRequestLog.objects.create",
+            side_effect=IntegrityError("outro conflito"),
+        ):
+            response = self._call("put", "uid-1", _payload(), "key-err")
+        self.assertEqual(response.status_code, 500)
+        self.assertFalse(User.objects.filter(firebase_uid="uid-1").exists())
+        self.assertFalse(AuditLog.objects.filter(action="identity_sync_put").exists())
