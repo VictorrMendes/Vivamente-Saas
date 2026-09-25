@@ -7,7 +7,6 @@ import {
   AlertDialogTitle,
   AlertDialogDescription,
   AlertDialogCancel,
-  AlertDialogAction,
 } from 'reka-ui';
 import Button from './Button.vue';
 
@@ -33,9 +32,9 @@ const emit = defineEmits<{ 'update:open': [boolean]; confirm: [] }>();
           <AlertDialogCancel as-child>
             <Button variant="ghost" size="sm">Cancelar</Button>
           </AlertDialogCancel>
-          <AlertDialogAction as-child>
-            <Button variant="destructive" size="sm" @click="emit('confirm')">{{ confirmLabel ?? 'Excluir' }}</Button>
-          </AlertDialogAction>
+          <!-- Não é AlertDialogAction: ele fecha o diálogo ANTES do clique chegar aqui, o pai zera o alvo
+               (id a excluir/cancelar) ao fechar e o handler de confirmação lia null. Confirmar primeiro, fechar depois. -->
+          <Button variant="destructive" size="sm" @click="emit('confirm'); emit('update:open', false)">{{ confirmLabel ?? 'Excluir' }}</Button>
         </div>
       </AlertDialogContent>
     </AlertDialogPortal>
