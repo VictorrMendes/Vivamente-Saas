@@ -28,6 +28,14 @@ describe("friendlyBackError", () => {
       .toEqual({ field: "service", message: "Serviço não pertence a este profissional." });
   });
 
+  it("formato atual do Back (campo: mensagem em português, sem repr): mensagem vai para o campo", () => {
+    expect(friendlyBackError("email: Insira um endereço de email válido.; phone: Certifique-se de que este campo não tenha mais de 30 caracteres.", FALLBACK))
+      .toEqual({ field: "email", message: "Insira um endereço de email válido." });
+    expect(friendlyBackError("kind: \"x\" não é um escolha válido.", FALLBACK))
+      .toEqual({ message: FALLBACK });
+    expect(friendlyBackError("campoinventado: x", FALLBACK)).toEqual({ message: FALLBACK });
+  });
+
   it("sem detalhe, detalhe sem campo com repr ou texto desconhecido: só o texto genérico", () => {
     expect(friendlyBackError(undefined, FALLBACK)).toEqual({ message: FALLBACK });
     expect(friendlyBackError("[ErrorDetail(string='x', code='invalid')]", FALLBACK)).toEqual({ message: FALLBACK });

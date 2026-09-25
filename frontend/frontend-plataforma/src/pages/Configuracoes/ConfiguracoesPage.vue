@@ -1,19 +1,36 @@
 <script setup lang="ts">
-import { onMounted } from 'vue';
+import { onMounted, ref } from 'vue';
+import { useRouter } from 'vue-router';
 import { Settings } from '@lucide/vue';
+import { useAuthStore } from '@/stores/auth';
 import { useMe } from '@/composables/useMe';
 import { useTheme } from '@/composables/useTheme';
 import type { ThemePreference } from '@/composables/useTheme';
 import Badge from '@/components/ui/Badge.vue';
+import Button from '@/components/ui/Button.vue';
+import ConfirmDialog from '@/components/ui/ConfirmDialog.vue';
 import Skeleton from '@/components/ui/Skeleton.vue';
 import ModuleBanner from '@/components/layout/ModuleBanner.vue';
 
-const { me, loading, error, load } = useMe();
+const router = useRouter();
+const auth = useAuthStore();
+const { me, loading, error, revoking, revokeError, load, revokeAllSessions } = useMe();
+const revokeConfirmOpen = ref(false);
 const { theme, setTheme } = useTheme();
 
 const THEME_LABEL: Record<ThemePreference, string> = { system: 'Automático (sistema)', light: 'Claro', dark: 'Escuro' };
 
 onMounted(load);
+
+// Saída self-service para sessão vazada: revoga os refresh tokens em todos os dispositivos (OAuth).
+// Back/OAuth não usam check_revoked: o idToken já emitido em outro dispositivo vale até expirar (~1h).
+async function handleRevokeConfirmed() {
+  const ok = await revokeAllSessions();
+  if (ok) {
+    await auth.logout();
+    router.push({ name: 'login' });
+  }
+}
 </script>
 
 <template>
@@ -67,6 +84,26 @@ onMounted(load);
           </p>
         </div>
       </div>
+
+      <div class="mt-6 rounded-lg border border-border bg-surface p-4">
+        <h2 class="mb-1 font-display text-h6 text-text">Segurança</h2>
+        <p class="mb-3 text-body-sm text-text-muted">
+          Encerra sua sessão neste dispositivo agora; os outros dispositivos conectados com esta conta saem em até 1 hora.
+        </p>
+        <Button variant="destructive" size="sm" :loading="revoking" @click="revokeConfirmOpen = true">
+          Encerrar todas as sessões
+        </Button>
+        <p v-if="revokeError" role="alert" class="mt-2 text-body-sm text-error">{{ revokeError }}</p>
+      </div>
     </template>
+
+    <ConfirmDialog
+      :open="revokeConfirmOpen"
+      title="Encerrar todas as sessões"
+      description="Você será desconectado deste dispositivo agora e dos outros em até 1 hora. Será preciso entrar novamente."
+      confirm-label="Encerrar sessões"
+      @update:open="(v) => { revokeConfirmOpen = v; }"
+      @confirm="handleRevokeConfirmed"
+    />
   </div>
 </template>

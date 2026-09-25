@@ -33,14 +33,23 @@ _SLUGS = {
 }
 
 
+def _messages(value):
+    # So o texto das mensagens de validacao (em pt-br), nunca o repr de ErrorDetail.
+    if isinstance(value, dict):
+        return [m for v in value.values() for m in _messages(v)]
+    if isinstance(value, list):
+        return [m for v in value for m in _messages(v)]
+    return [str(value)]
+
+
 def _detail_from(data):
     if isinstance(data, dict):
         for key in ("detail", "message"):
             if key in data:
                 return str(data[key])
-        return "; ".join(f"{k}: {v}" for k, v in data.items())
+        return "; ".join(f"{k}: {' '.join(_messages(v))}" for k, v in data.items())
     if isinstance(data, list):
-        return "; ".join(str(item) for item in data)
+        return "; ".join(_messages(data))
     return str(data)
 
 

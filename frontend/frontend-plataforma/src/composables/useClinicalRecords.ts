@@ -1,6 +1,6 @@
 import { ref } from 'vue';
 import { backApi } from '@/services/api/client';
-import { ApiError } from '@/services/api/errors';
+import { clinicalSaveError } from '@/lib/clinicalContent';
 import type { ApiEnvelope, PaginatedEnvelope } from '@/types/api';
 import type { ClinicalRecord } from '@/types/clinicalRecord';
 
@@ -48,7 +48,7 @@ export function useClinicalRecords() {
       else if (activeClientId === null) records.value.unshift(res.data);
       return true;
     } catch (err) {
-      saveError.value = err instanceof ApiError && err.status === 400 ? err.message : 'Não foi possível salvar o registro. Tente novamente.';
+      saveError.value = clinicalSaveError(err) ?? 'Não foi possível salvar o registro. Tente novamente.';
       return false;
     } finally {
       saving.value = false;
@@ -67,7 +67,7 @@ export function useClinicalRecords() {
       if (index !== -1) records.value[index] = res.data;
       return true;
     } catch (err) {
-      saveError.value = err instanceof ApiError && err.status === 400 ? err.message : 'Não foi possível salvar o registro. Tente novamente.';
+      saveError.value = clinicalSaveError(err) ?? 'Não foi possível salvar o registro. Tente novamente.';
       return false;
     } finally {
       saving.value = false;

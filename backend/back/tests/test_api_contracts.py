@@ -1,6 +1,7 @@
 from unittest.mock import MagicMock
 
 from django.test import SimpleTestCase
+from rest_framework.exceptions import NotFound, ValidationError
 
 from apps.accounts.models import User
 from apps.professionals.models import Specialty
@@ -62,6 +63,31 @@ class ErrorContractTests(AuthenticatedAPITestCase):
         )
         self.assertEqual(body["status"], 400)
         self.assertIn("name", body["detail"])
+
+    def test_validation_detail_is_field_and_plain_message_not_python_repr(self):
+        response = self.client.post("/api/v1/specialties", {"name": ""}, format="json")
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.json()["detail"], "name: Este campo pode não estar em branco.")
+
+
+class DetailFormatTests(SimpleTestCase):
+    def _detail(self, exc):
+        return rfc9457_exception_handler(exc, {"request": None}).data["detail"]
+
+    def test_field_errors_keep_only_the_messages(self):
+        exc = ValidationError({"content": ['O bloco "evolucao" pode ter no máximo 50000 caracteres.'],
+                               "items": [{"price": ["Valor inválido."]}], "non_field_errors": ["Conflito."]})
+        self.assertEqual(self._detail(exc), 'content: O bloco "evolucao" pode ter no máximo 50000 caracteres.; '
+                                            "items: Valor inválido.; non_field_errors: Conflito.")
+
+    def test_list_of_field_errors_keeps_only_the_messages(self):
+        # many=True / ListSerializer: lista de dicts no nível raiz.
+        exc = ValidationError([{"price": ["Valor inválido."]}, {}, {"name": ["Obrigatório."]}])
+        self.assertEqual(self._detail(exc), "Valor inválido.; Obrigatório.")
+        self.assertEqual(self._detail(ValidationError(["Conflito.", "Outro."])), "Conflito.; Outro.")
+
+    def test_non_validation_detail_is_unchanged(self):
+        self.assertEqual(self._detail(NotFound("Profissional não encontrado.")), "Profissional não encontrado.")
 
 
 class PaginationContractTests(AuthenticatedAPITestCase):

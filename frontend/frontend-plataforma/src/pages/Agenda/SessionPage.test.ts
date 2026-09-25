@@ -129,6 +129,25 @@ describe('SessionPage — atendimento com cronômetro e prontuário', () => {
   });
 });
 
+describe('SessionPage — limite do prontuário', () => {
+  beforeEach(() => { setActivePinia(createPinia()); useAuthStore().mockLogin('THERAPIST'); });
+  afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+
+  it('400 do Back ao salvar mostra a mensagem do limite com o nome do bloco, não o erro genérico', async () => {
+    const base = stub('IN_PROGRESS');
+    vi.stubGlobal('fetch', vi.fn((url: string, init?: RequestInit) => (url.endsWith('/clinical-records') && init?.method === 'POST'
+      ? Promise.resolve(new Response(JSON.stringify({ status: 400, detail: 'content: O bloco "evolucao" pode ter no máximo 50000 caracteres.' }), { status: 400 }))
+      : base(url, init))));
+    const { w } = await render();
+    await w.find('textarea').setValue('Evolução');
+    await w.findAll('button').find((b) => b.text() === 'Salvar e concluir consulta')!.trigger('click');
+    await flushPromises();
+    expect(w.text()).toContain('O bloco "Evolução da sessão" pode ter no máximo 50000 caracteres.');
+    expect(w.text()).not.toContain('content:');
+    expect(w.text()).not.toContain('Não foi possível salvar ou concluir');
+  });
+});
+
 function sessionFetch() {
   return vi.fn((url: string, init?: RequestInit) => {
     const id = Number(url.match(/appointments\/(\d+)/)?.[1] ?? 5);

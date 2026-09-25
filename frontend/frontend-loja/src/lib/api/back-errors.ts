@@ -42,8 +42,9 @@ export function friendlyBackError(detail: string | undefined, fallback: string):
     return { field: known.field, message: `${known.label} ${CODE_REASON[code] ?? DEFAULT_REASON}.` };
   }
 
-  // Mensagem própria do Back, já em português (ex.: "service: Serviço não pertence a este profissional.").
-  // Só a mostramos quando o campo é conhecido do formulário; caso contrário, o texto genérico.
-  if (known?.field === "service") return { field: "service", message: rest };
-  return { message: fallback };
+  // Mensagem do Back já em português, sem repr (ex.: "service: Serviço não pertence a este profissional.";
+  // com vários campos, "email: ...; phone: ..."). Só a mostramos quando o campo é do formulário, e só a
+  // do primeiro campo; caso contrário, o texto genérico.
+  if (!known?.field) return { message: fallback };
+  return { field: known.field, message: rest.split(/; (?=\w+: )/)[0] };
 }

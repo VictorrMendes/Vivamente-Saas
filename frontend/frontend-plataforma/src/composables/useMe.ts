@@ -31,7 +31,7 @@ export function useMe() {
     }
   }
 
-  /** Confirmado em backend/Oauth/apps/auth/views.py::TokenRevokeView — revoga os refresh tokens em todos os dispositivos. */
+  /** Confirmado em backend/Oauth/apps/auth/views/session.py::TokenRevokeView — revoga os refresh tokens em todos os dispositivos. */
   async function revokeAllSessions() {
     revokeError.value = null;
     revoking.value = true;
