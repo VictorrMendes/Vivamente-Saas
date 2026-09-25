@@ -20,19 +20,22 @@ ACCOUNTS_RESET_PASSWORD_URL = (
     "https://identitytoolkit.googleapis.com/v1/accounts:resetPassword"
 )
 FIREBASE_CLOCK_SKEW_SECONDS = 5
+FIREBASE_UNAVAILABLE = "Falha de comunicacao com o Firebase."
 
 
 class FirebaseAuthError(ExternalServiceError):
     pass
 
 
-def _post_identity_toolkit(url, **kwargs):
+def _identity_toolkit(url, error_msg, **body):
+    """POST na API REST do Firebase; resposta != 200 vira FirebaseAuthError(error_msg)."""
     try:
-        return requests.post(url, timeout=10, **kwargs)
+        response = requests.post(url, timeout=10, params={"key": settings.FIREBASE_WEB_API_KEY}, **body)
     except requests.exceptions.RequestException as exc:
-        raise ExternalServiceError(
-            "Falha de comunicacao com o Firebase."
-        ) from exc
+        raise ExternalServiceError(FIREBASE_UNAVAILABLE) from exc
+    if response.status_code != 200:
+        raise FirebaseAuthError(error_msg)
+    return response.json()
 
 
 def _firebase_admin_call(func):
@@ -42,9 +45,7 @@ def _firebase_admin_call(func):
         try:
             return func(*args, **kwargs)
         except Exception as exc:
-            raise ExternalServiceError(
-                "Falha de comunicacao com o Firebase."
-            ) from exc
+            raise ExternalServiceError(FIREBASE_UNAVAILABLE) from exc
 
     return wrapper
 
@@ -61,9 +62,7 @@ def create_user(email, password, role):
         # distinguir "ja existe conta" de uma falha real do Firebase.
         raise ExternalServiceError("Ja existe uma conta com esse e-mail.") from exc
     except Exception as exc:
-        raise ExternalServiceError(
-            "Falha de comunicacao com o Firebase."
-        ) from exc
+        raise ExternalServiceError(FIREBASE_UNAVAILABLE) from exc
 
     try:
         with transaction.atomic():
@@ -78,17 +77,10 @@ def create_user(email, password, role):
 
 
 def login_with_password(email, password):
-    response = _post_identity_toolkit(
-        IDENTITY_TOOLKIT_SIGN_IN_URL,
-        params={"key": settings.FIREBASE_WEB_API_KEY},
+    payload = _identity_toolkit(
+        IDENTITY_TOOLKIT_SIGN_IN_URL, "E-mail ou senha incorretos.",
         json={"email": email, "password": password, "returnSecureToken": True},
     )
-
-    if response.status_code != 200:
-        raise FirebaseAuthError("E-mail ou senha incorretos.")
-
-    payload = response.json()
-
     return {
         "idToken": payload["idToken"],
         "refreshToken": payload["refreshToken"],
@@ -98,17 +90,10 @@ def login_with_password(email, password):
 
 
 def refresh_id_token(refresh_token):
-    response = _post_identity_toolkit(
-        SECURE_TOKEN_URL,
-        params={"key": settings.FIREBASE_WEB_API_KEY},
+    payload = _identity_toolkit(
+        SECURE_TOKEN_URL, "Refresh token invalido.",
         data={"grant_type": "refresh_token", "refresh_token": refresh_token},
     )
-
-    if response.status_code != 200:
-        raise FirebaseAuthError("Refresh token invalido.")
-
-    payload = response.json()
-
     return {
         "idToken": payload["id_token"],
         # A Firebase rotaciona o refresh token a cada uso - o antigo enviado
@@ -131,9 +116,7 @@ def verify_id_token(id_token):
             clock_skew_seconds=FIREBASE_CLOCK_SKEW_SECONDS,
         )
     except CertificateFetchError as exc:
-        raise ExternalServiceError(
-            "Falha de comunicacao com o Firebase."
-        ) from exc
+        raise ExternalServiceError(FIREBASE_UNAVAILABLE) from exc
     except Exception as exc:
         raise FirebaseAuthError("Token invalido ou expirado.") from exc
 
@@ -154,29 +137,16 @@ def generate_password_reset_link(email):
 
 
 def confirm_email_verification(oob_code):
-    response = _post_identity_toolkit(
-        ACCOUNTS_UPDATE_URL,
-        params={"key": settings.FIREBASE_WEB_API_KEY},
-        json={"oobCode": oob_code},
-    )
-
-    if response.status_code != 200:
-        raise FirebaseAuthError("Codigo de verificacao invalido ou expirado.")
-
-    return response.json()["email"]
+    return _identity_toolkit(
+        ACCOUNTS_UPDATE_URL, "Codigo de verificacao invalido ou expirado.", json={"oobCode": oob_code},
+    )["email"]
 
 
 def confirm_password_reset(oob_code, new_password):
-    response = _post_identity_toolkit(
-        ACCOUNTS_RESET_PASSWORD_URL,
-        params={"key": settings.FIREBASE_WEB_API_KEY},
+    return _identity_toolkit(
+        ACCOUNTS_RESET_PASSWORD_URL, "Codigo de redefinicao invalido ou expirado.",
         json={"oobCode": oob_code, "newPassword": new_password},
-    )
-
-    if response.status_code != 200:
-        raise FirebaseAuthError("Codigo de redefinicao invalido ou expirado.")
-
-    return response.json()["email"]
+    )["email"]
 
 
 @_firebase_admin_call

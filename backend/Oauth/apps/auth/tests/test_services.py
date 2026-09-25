@@ -311,3 +311,30 @@ class LoginWithPasswordNetworkFailureTests(TestCase):
             services.login_with_password("ana@x.com", "senha123")
 
         self.assertNotIsInstance(ctx.exception, services.FirebaseAuthError)
+
+
+class IdentityToolkitRequestTests(TestCase):
+    """Formato da chamada HTTP de cada operação (URL, chave, corpo, timeout)."""
+
+    @patch("apps.auth.services.requests.post")
+    def test_each_call_sends_key_body_and_timeout(self, mock_post):
+        mock_post.return_value = MagicMock(status_code=200, json=lambda: {
+            "idToken": "t", "refreshToken": "r", "expiresIn": "1", "localId": "u", "id_token": "t",
+            "refresh_token": "r", "expires_in": "1", "user_id": "u", "email": "ana@x.com",
+        })
+        cases = [
+            (lambda: services.login_with_password("ana@x.com", "s"), services.IDENTITY_TOOLKIT_SIGN_IN_URL,
+             {"json": {"email": "ana@x.com", "password": "s", "returnSecureToken": True}}),
+            (lambda: services.refresh_id_token("rt"), services.SECURE_TOKEN_URL,
+             {"data": {"grant_type": "refresh_token", "refresh_token": "rt"}}),
+            (lambda: services.confirm_email_verification("oob"), services.ACCOUNTS_UPDATE_URL,
+             {"json": {"oobCode": "oob"}}),
+            (lambda: services.confirm_password_reset("oob", "nova"), services.ACCOUNTS_RESET_PASSWORD_URL,
+             {"json": {"oobCode": "oob", "newPassword": "nova"}}),
+        ]
+        with self.settings(FIREBASE_WEB_API_KEY="web-key"):
+            for call, url, body in cases:
+                with self.subTest(url=url):
+                    mock_post.reset_mock()
+                    call()
+                    mock_post.assert_called_once_with(url, timeout=10, params={"key": "web-key"}, **body)
