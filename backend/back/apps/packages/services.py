@@ -1,8 +1,7 @@
-from rest_framework.exceptions import ValidationError
-
 from datetime import timedelta
 
 from django.utils import timezone
+from rest_framework.exceptions import ValidationError
 
 from apps.accounts.models import User
 from config.mixins import resolve_own_professional_or_403

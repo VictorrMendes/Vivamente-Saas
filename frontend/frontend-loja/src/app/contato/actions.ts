@@ -1,7 +1,7 @@
 "use server";
 
 import { createInstitutionalRequest } from "@/lib/api/institutional-requests";
-import { BackApiError, BackUnavailableError } from "@/lib/api/back-client";
+import { BackApiError } from "@/lib/api/back-client";
 import { validateContactFields, type ContactFieldErrors } from "../[slug]/agendar/validate";
 import type { InstitutionalRequestKind } from "@/lib/api/types";
 import { LIMITS } from "@/lib/field-limits";
@@ -69,9 +69,6 @@ export async function submitCompanyContact(
         return { fieldErrors: { [friendly.field]: friendly.message }, formError: null, success: false };
       }
       return { fieldErrors: {}, formError: friendly.message, success: false };
-    }
-    if (error instanceof BackUnavailableError || error instanceof BackApiError) {
-      return { fieldErrors: {}, formError: GENERIC_UNAVAILABLE, success: false };
     }
     return { fieldErrors: {}, formError: GENERIC_UNAVAILABLE, success: false };
   }

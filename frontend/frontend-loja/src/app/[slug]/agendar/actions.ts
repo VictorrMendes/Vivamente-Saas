@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { createAppointmentRequest } from "@/lib/api/appointment-requests";
-import { BackApiError, BackUnavailableError } from "@/lib/api/back-client";
+import { BackApiError } from "@/lib/api/back-client";
 import { friendlyBackError } from "@/lib/api/back-errors";
 import { validateContactFields, type ContactFieldErrors } from "./validate";
 
@@ -64,9 +64,6 @@ export async function submitAppointmentRequest(
       if (error.status === 400) {
         return parseBackDetail(error.body?.detail);
       }
-    }
-    if (error instanceof BackUnavailableError || error instanceof BackApiError) {
-      return { fieldErrors: {}, formError: GENERIC_UNAVAILABLE };
     }
     return { fieldErrors: {}, formError: GENERIC_UNAVAILABLE };
   }

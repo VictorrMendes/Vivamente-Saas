@@ -2,8 +2,8 @@ from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import extend_schema, inline_serializer
 from rest_framework import serializers
 from rest_framework.decorators import action
-from rest_framework.permissions import AllowAny
 from rest_framework.exceptions import PermissionDenied, ValidationError
+from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
@@ -12,12 +12,10 @@ from apps.accounts.models import User
 from apps.audit.services import log_action
 from apps.professionals.models import Professional
 from config.responses import envelope
-
-from .filters import AppointmentFilter
 from config.viewsets import ProfessionalResourceViewSet, RoleSerializers
 
-from . import services
-from . import confirmation
+from . import confirmation, services
+from .filters import AppointmentFilter
 from .models import Appointment, AvailabilitySlot
 from .serializers import (
     AppointmentSelfWriteSerializer,
