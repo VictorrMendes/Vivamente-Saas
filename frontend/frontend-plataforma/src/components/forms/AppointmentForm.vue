@@ -11,6 +11,7 @@ import type { UserRole } from '@/types/auth';
 import { APPOINTMENT_MODALITY_LABEL } from '@/constants/appointmentModality';
 import { toDateOnly } from '@/lib/datetime';
 import Button from '@/components/ui/Button.vue';
+import { inputClass, labelClass } from '@/constants/formClasses';
 
 const props = defineProps<{
   initial?: Appointment;
@@ -209,7 +210,7 @@ function handleSubmit() {
   <form class="space-y-3" novalidate @submit.prevent="handleSubmit">
     <div class="flex flex-wrap gap-3">
       <div>
-        <label :for="fieldId('client')" class="mb-1 block text-label uppercase tracking-label text-text-muted">Cliente</label>
+        <label :for="fieldId('client')" :class="labelClass">Cliente</label>
         <select
           :id="fieldId('client')"
           v-model="form.client"
@@ -222,7 +223,7 @@ function handleSubmit() {
         </select>
       </div>
       <div>
-        <label :for="fieldId('service')" class="mb-1 block text-label uppercase tracking-label text-text-muted">Serviço (opcional)</label>
+        <label :for="fieldId('service')" :class="labelClass">Serviço (opcional)</label>
         <select
           :id="fieldId('service')"
           v-model="form.service"
@@ -234,7 +235,7 @@ function handleSubmit() {
         </select>
       </div>
       <div>
-        <label :for="fieldId('package')" class="mb-1 block text-label uppercase tracking-label text-text-muted">Pacote (opcional)</label>
+        <label :for="fieldId('package')" :class="labelClass">Pacote (opcional)</label>
         <select
           :id="fieldId('package')"
           v-model="form.package"
@@ -246,7 +247,7 @@ function handleSubmit() {
         </select>
       </div>
       <div v-if="showProfessionalField">
-        <label :for="fieldId('professional')" class="mb-1 block text-label uppercase tracking-label text-text-muted">Profissional</label>
+        <label :for="fieldId('professional')" :class="labelClass">Profissional</label>
         <select
           :id="fieldId('professional')"
           v-model="form.professional"
@@ -258,7 +259,7 @@ function handleSubmit() {
         </select>
       </div>
       <div>
-        <label :for="fieldId('modality')" class="mb-1 block text-label uppercase tracking-label text-text-muted">Modalidade</label>
+        <label :for="fieldId('modality')" :class="labelClass">Modalidade</label>
         <select
           :id="fieldId('modality')"
           v-model="form.modality"
@@ -272,7 +273,7 @@ function handleSubmit() {
 
     <div class="flex flex-wrap gap-3">
       <div>
-        <label :for="fieldId('date')" class="mb-1 block text-label uppercase tracking-label text-text-muted">Data</label>
+        <label :for="fieldId('date')" :class="labelClass">Data</label>
         <input
           :id="fieldId('date')"
           v-model="form.date"
@@ -284,7 +285,7 @@ function handleSubmit() {
         />
       </div>
       <div>
-        <label :for="fieldId('start')" class="mb-1 block text-label uppercase tracking-label text-text-muted">Início</label>
+        <label :for="fieldId('start')" :class="labelClass">Início</label>
         <input
           :id="fieldId('start')"
           v-model="form.startTime"
@@ -295,7 +296,7 @@ function handleSubmit() {
         />
       </div>
       <div>
-        <label :for="fieldId('end')" class="mb-1 block text-label uppercase tracking-label text-text-muted">Fim</label>
+        <label :for="fieldId('end')" :class="labelClass">Fim</label>
         <input
           :id="fieldId('end')"
           v-model="form.endTime"
@@ -306,7 +307,7 @@ function handleSubmit() {
         />
       </div>
       <div>
-        <label :for="fieldId('price')" class="mb-1 block text-label uppercase tracking-label text-text-muted">Valor (R$)</label>
+        <label :for="fieldId('price')" :class="labelClass">Valor (R$)</label>
         <input
           :id="fieldId('price')"
           v-model.number="form.price"
@@ -320,7 +321,7 @@ function handleSubmit() {
 
     <div v-if="!initial" class="flex flex-wrap items-end gap-3">
       <div>
-        <label :for="fieldId('recurrence')" class="mb-1 block text-label uppercase tracking-label text-text-muted">Repetir</label>
+        <label :for="fieldId('recurrence')" :class="labelClass">Repetir</label>
         <select
           :id="fieldId('recurrence')"
           v-model="form.recurrence"
@@ -332,7 +333,7 @@ function handleSubmit() {
         </select>
       </div>
       <div v-if="form.recurrence">
-        <label :for="fieldId('occurrences')" class="mb-1 block text-label uppercase tracking-label text-text-muted">Total de consultas</label>
+        <label :for="fieldId('occurrences')" :class="labelClass">Total de consultas</label>
         <input
           :id="fieldId('occurrences')"
           v-model.number="form.occurrences"
@@ -357,19 +358,19 @@ function handleSubmit() {
     </p>
 
     <div v-if="form.modality === 'ONLINE' || form.modality === 'HYBRID'">
-      <label :for="fieldId('call-link')" class="mb-1 block text-label uppercase tracking-label text-text-muted">Link da chamada</label>
+      <label :for="fieldId('call-link')" :class="labelClass">Link da chamada</label>
       <input
         :maxlength="LIMITS.url"
         :id="fieldId('call-link')"
         v-model="form.callLink"
         type="url"
         placeholder="https://..."
-        class="h-10 w-full rounded-md border border-border bg-surface px-3 text-body text-text focus-visible:border-primary-600"
+        :class="inputClass"
       />
     </div>
 
     <div>
-      <label :for="fieldId('notes')" class="mb-1 block text-label uppercase tracking-label text-text-muted">Observações operacionais</label>
+      <label :for="fieldId('notes')" :class="labelClass">Observações operacionais</label>
       <textarea
         :maxlength="LIMITS.notes"
         :id="fieldId('notes')"

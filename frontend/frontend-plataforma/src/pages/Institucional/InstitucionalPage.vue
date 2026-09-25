@@ -16,6 +16,7 @@ import Button from '@/components/ui/Button.vue';
 import Skeleton from '@/components/ui/Skeleton.vue';
 import Pagination from '@/components/ui/Pagination.vue';
 import ModuleBanner from '@/components/layout/ModuleBanner.vue';
+import { labelClass } from '@/constants/formClasses';
 
 const {
   requests,
@@ -176,7 +177,7 @@ onMounted(() => {
             class="mt-4 flex flex-wrap items-end gap-3 border-t border-border pt-4"
           >
             <div>
-              <label :for="`forward-${item.id}`" class="mb-1 block text-label uppercase tracking-label text-text-muted">Encaminhar para</label>
+              <label :for="`forward-${item.id}`" :class="labelClass">Encaminhar para</label>
               <select
                 v-if="!targetsError"
                 :id="`forward-${item.id}`"

@@ -3,6 +3,7 @@ import { LIMITS } from '@/lib/fieldLimits';
 import { computed, reactive, ref, useId } from 'vue';
 import type { NewService, Service, ServiceModality } from '@/types/service';
 import Button from '@/components/ui/Button.vue';
+import { inputClass, labelClass } from '@/constants/formClasses';
 
 const MODALITY_LABEL: Record<ServiceModality, string> = {
   ONLINE: 'Online',
@@ -44,7 +45,7 @@ function handleSubmit() {
   <form class="space-y-3" novalidate @submit.prevent="handleSubmit">
     <div class="flex flex-wrap items-end gap-3">
       <div>
-        <label :for="fieldId('name')" class="mb-1 block text-label uppercase tracking-label text-text-muted">Nome</label>
+        <label :for="fieldId('name')" :class="labelClass">Nome</label>
         <input
           :maxlength="LIMITS.name"
           :id="fieldId('name')"
@@ -55,7 +56,7 @@ function handleSubmit() {
         />
       </div>
       <div>
-        <label :for="fieldId('duration')" class="mb-1 block text-label uppercase tracking-label text-text-muted">Duração (min)</label>
+        <label :for="fieldId('duration')" :class="labelClass">Duração (min)</label>
         <input
           :id="fieldId('duration')"
           v-model.number="form.durationMinutes"
@@ -66,7 +67,7 @@ function handleSubmit() {
         />
       </div>
       <div>
-        <label :for="fieldId('price')" class="mb-1 block text-label uppercase tracking-label text-text-muted">Preço (R$)</label>
+        <label :for="fieldId('price')" :class="labelClass">Preço (R$)</label>
         <input
           :id="fieldId('price')"
           v-model.number="form.price"
@@ -78,7 +79,7 @@ function handleSubmit() {
         />
       </div>
       <div>
-        <label :for="fieldId('modality')" class="mb-1 block text-label uppercase tracking-label text-text-muted">Modalidade</label>
+        <label :for="fieldId('modality')" :class="labelClass">Modalidade</label>
         <select
           :id="fieldId('modality')"
           v-model="form.modality"
@@ -88,13 +89,13 @@ function handleSubmit() {
         </select>
       </div>
       <div class="min-w-[200px] flex-1">
-        <label :for="fieldId('description')" class="mb-1 block text-label uppercase tracking-label text-text-muted">Descrição</label>
+        <label :for="fieldId('description')" :class="labelClass">Descrição</label>
         <input
           :maxlength="LIMITS.description"
           :id="fieldId('description')"
           v-model="form.description"
           type="text"
-          class="h-10 w-full rounded-md border border-border bg-surface px-3 text-body text-text focus-visible:border-primary-600"
+          :class="inputClass"
         />
       </div>
       <Button type="submit" size="md" :loading="saving">Salvar</Button>

@@ -10,6 +10,7 @@ import Button from '@/components/ui/Button.vue';
 import Badge from '@/components/ui/Badge.vue';
 import Skeleton from '@/components/ui/Skeleton.vue';
 import ModuleBanner from '@/components/layout/ModuleBanner.vue';
+import { labelClass } from '@/constants/formClasses';
 
 const { profile, showLoading, error, saving, saveError, saved, load, save } = useMyPublicProfile();
 const { specialties, load: loadSpecialties } = useSpecialties();
@@ -112,7 +113,7 @@ onMounted(() => {
     <div v-else-if="profile" class="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
       <form class="space-y-4 rounded-lg border border-border bg-surface p-4" novalidate @submit.prevent="handleSave">
         <div>
-          <label class="mb-1 block text-label uppercase tracking-label text-text-muted">Foto</label>
+          <label :class="labelClass">Foto</label>
           <div class="flex items-center gap-3">
             <div
               v-if="form.photoUrl"
@@ -141,7 +142,7 @@ onMounted(() => {
         </div>
 
         <div>
-          <label for="my-bio" class="mb-1 block text-label uppercase tracking-label text-text-muted">Bio</label>
+          <label for="my-bio" :class="labelClass">Bio</label>
           <textarea
             :maxlength="LIMITS.bio"
             id="my-bio"
@@ -153,7 +154,7 @@ onMounted(() => {
         </div>
 
         <div>
-          <span class="mb-1 block text-label uppercase tracking-label text-text-muted">Especialidades</span>
+          <span :class="labelClass">Especialidades</span>
           <div class="flex flex-wrap gap-3">
             <label
               v-for="specialty in specialties"

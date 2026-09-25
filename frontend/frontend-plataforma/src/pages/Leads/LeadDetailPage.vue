@@ -11,6 +11,7 @@ import Button from '@/components/ui/Button.vue';
 import Skeleton from '@/components/ui/Skeleton.vue';
 import ConfirmDialog from '@/components/ui/ConfirmDialog.vue';
 import LeadStatusSelect from '@/components/forms/LeadStatusSelect.vue';
+import { labelClass } from '@/constants/formClasses';
 
 const props = defineProps<{ id: string }>();
 const router = useRouter();
@@ -107,7 +108,7 @@ async function handleDeleteConfirmed() {
         <div class="rounded-lg border border-border bg-surface p-4">
           <h2 class="mb-3 font-display text-h6 text-text">Status</h2>
 
-          <label for="lead-status" class="mb-1 block text-label uppercase tracking-label text-text-muted">
+          <label for="lead-status" :class="labelClass">
             Status do lead
           </label>
           <LeadStatusSelect

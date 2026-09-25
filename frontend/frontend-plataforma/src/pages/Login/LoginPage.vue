@@ -7,6 +7,7 @@ import { ApiError } from '@/services/api/errors';
 import { safeLoginRedirect } from '@/router/redirect';
 import Button from '@/components/ui/Button.vue';
 import type { UserRole } from '@/types/auth';
+import { inputClass, labelClass } from '@/constants/formClasses';
 
 const auth = useAuthStore();
 const router = useRouter();
@@ -91,7 +92,7 @@ async function handleSubmit() {
 
       <form class="space-y-4" :aria-busy="loading" @submit.prevent="handleSubmit">
         <div>
-          <label for="email" class="mb-1 block text-label uppercase tracking-label text-text-muted">E-mail</label>
+          <label for="email" :class="labelClass">E-mail</label>
           <input
             :maxlength="LIMITS.email"
             id="email"
@@ -100,11 +101,11 @@ async function handleSubmit() {
             autocomplete="username"
             required
             :aria-describedby="error ? 'login-error' : undefined"
-            class="h-10 w-full rounded-md border border-border bg-surface px-3 text-body text-text focus-visible:border-primary-600"
+            :class="inputClass"
           />
         </div>
         <div>
-          <label for="password" class="mb-1 block text-label uppercase tracking-label text-text-muted">Senha</label>
+          <label for="password" :class="labelClass">Senha</label>
           <input
             :maxlength="LIMITS.password"
             id="password"
@@ -113,7 +114,7 @@ async function handleSubmit() {
             autocomplete="current-password"
             required
             :aria-describedby="error ? 'login-error' : undefined"
-            class="h-10 w-full rounded-md border border-border bg-surface px-3 text-body text-text focus-visible:border-primary-600"
+            :class="inputClass"
           />
         </div>
 

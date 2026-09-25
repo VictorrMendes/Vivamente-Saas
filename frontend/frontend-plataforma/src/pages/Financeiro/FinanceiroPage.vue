@@ -14,6 +14,7 @@ import Skeleton from '@/components/ui/Skeleton.vue';
 import Pagination from '@/components/ui/Pagination.vue';
 import ConfirmDialog from '@/components/ui/ConfirmDialog.vue';
 import ModuleBanner from '@/components/layout/ModuleBanner.vue';
+import { labelClass } from '@/constants/formClasses';
 
 const route = useRoute();
 const {
@@ -182,7 +183,7 @@ onMounted(() => {
     <div class="mt-6 flex flex-wrap items-end justify-between gap-3">
       <div class="flex flex-wrap gap-3">
         <div>
-          <label for="filter-pay-client" class="mb-1 block text-label uppercase tracking-label text-text-muted">Cliente</label>
+          <label for="filter-pay-client" :class="labelClass">Cliente</label>
           <select
             id="filter-pay-client"
             v-model="filterClient"
@@ -193,7 +194,7 @@ onMounted(() => {
           </select>
         </div>
         <div>
-          <label for="filter-pay-status" class="mb-1 block text-label uppercase tracking-label text-text-muted">Status</label>
+          <label for="filter-pay-status" :class="labelClass">Status</label>
           <select
             id="filter-pay-status"
             v-model="filterStatus"
@@ -216,7 +217,7 @@ onMounted(() => {
       @submit.prevent="handleCreate"
     >
       <div>
-        <label for="pay-client" class="mb-1 block text-label uppercase tracking-label text-text-muted">Cliente</label>
+        <label for="pay-client" :class="labelClass">Cliente</label>
         <select
           id="pay-client"
           v-model="newPayment.client"
@@ -228,7 +229,7 @@ onMounted(() => {
         </select>
       </div>
       <div>
-        <label for="pay-amount" class="mb-1 block text-label uppercase tracking-label text-text-muted">Valor</label>
+        <label for="pay-amount" :class="labelClass">Valor</label>
         <input
           id="pay-amount"
           v-model.number="newPayment.amount"
@@ -240,7 +241,7 @@ onMounted(() => {
         />
       </div>
       <div>
-        <label for="pay-due" class="mb-1 block text-label uppercase tracking-label text-text-muted">Vencimento</label>
+        <label for="pay-due" :class="labelClass">Vencimento</label>
         <input
           id="pay-due"
           v-model="newPayment.dueDate"
@@ -268,7 +269,7 @@ onMounted(() => {
         <li v-for="payment in payments" :key="payment.id" class="rounded-lg border border-border bg-surface p-4">
           <div v-if="editingId === payment.id" class="flex flex-wrap items-end gap-3">
             <div>
-              <label :for="`edit-amount-${payment.id}`" class="mb-1 block text-label uppercase tracking-label text-text-muted">
+              <label :for="`edit-amount-${payment.id}`" :class="labelClass">
                 Valor
               </label>
               <input
@@ -281,7 +282,7 @@ onMounted(() => {
               />
             </div>
             <div>
-              <label :for="`edit-due-${payment.id}`" class="mb-1 block text-label uppercase tracking-label text-text-muted">
+              <label :for="`edit-due-${payment.id}`" :class="labelClass">
                 Vencimento
               </label>
               <input

@@ -11,6 +11,7 @@ import Button from '@/components/ui/Button.vue';
 import ConfirmDialog from '@/components/ui/ConfirmDialog.vue';
 import Skeleton from '@/components/ui/Skeleton.vue';
 import ModuleBanner from '@/components/layout/ModuleBanner.vue';
+import { labelClass } from '@/constants/formClasses';
 
 const router = useRouter();
 const auth = useAuthStore();
@@ -70,7 +71,7 @@ async function handleRevokeConfirmed() {
 
         <div class="rounded-lg border border-border bg-surface p-4">
           <h2 class="mb-3 font-display text-h6 text-text">Preferências</h2>
-          <label for="settings-theme" class="mb-1 block text-label uppercase tracking-label text-text-muted">Tema</label>
+          <label for="settings-theme" :class="labelClass">Tema</label>
           <select
             id="settings-theme"
             :value="theme"

@@ -5,6 +5,7 @@ import { RouterLink } from 'vue-router';
 import { requestPasswordForgot } from '@/services/api/oauth';
 import { ApiError } from '@/services/api/errors';
 import Button from '@/components/ui/Button.vue';
+import { inputClass, labelClass } from '@/constants/formClasses';
 
 const email = ref('');
 const loading = ref(false);
@@ -45,7 +46,7 @@ async function handleSubmit() {
 
         <form class="space-y-4" :aria-busy="loading" @submit.prevent="handleSubmit">
           <div>
-            <label for="forgot-email" class="mb-1 block text-label uppercase tracking-label text-text-muted">E-mail</label>
+            <label for="forgot-email" :class="labelClass">E-mail</label>
             <input
               :maxlength="LIMITS.email"
               id="forgot-email"
@@ -54,7 +55,7 @@ async function handleSubmit() {
               autocomplete="username"
               required
               :aria-describedby="error ? 'forgot-error' : undefined"
-              class="h-10 w-full rounded-md border border-border bg-surface px-3 text-body text-text focus-visible:border-primary-600"
+              :class="inputClass"
             />
           </div>
 
