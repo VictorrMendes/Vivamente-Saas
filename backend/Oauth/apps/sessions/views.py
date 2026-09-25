@@ -5,12 +5,11 @@ from rest_framework import generics
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.audit.models import OauthAuditLog
+from apps.audit.services import record, record_if_external_service_fails
 from apps.auth import services
 from apps.auth.permissions import IsAdmin
 from apps.sessions.models import OauthSession
 from apps.sessions.serializers import SessionSerializer
-from core.exceptions import ExternalServiceError
 from core.pagination import OauthPageNumberPagination
 from core.responses import success_envelope
 from core.schema import RevokedSerializer, SessionRevokedSerializer, envelope_of
@@ -32,21 +31,14 @@ class SessionListView(APIView):
         responses={200: envelope_of(RevokedSerializer)},
     )
     def delete(self, request):
-        try:
+        with record_if_external_service_fails(request.user, "sessions_revoke_all_failed"):
             services.revoke_refresh_tokens(request.user.firebase_uid)
-        except ExternalServiceError:
-            OauthAuditLog.objects.create(
-                user=request.user, event="sessions_revoke_all_failed"
-            )
-            raise
 
         OauthSession.objects.filter(
             user=request.user, revoked_at__isnull=True
         ).update(revoked_at=timezone.now())
 
-        OauthAuditLog.objects.create(
-            user=request.user, event="sessions_revoked_all"
-        )
+        record("sessions_revoked_all", user=request.user)
 
         return Response(success_envelope({"revoked": True}))
 
@@ -63,11 +55,7 @@ class SessionDetailView(APIView):
         session.revoked_at = timezone.now()
         session.save(update_fields=["revoked_at"])
 
-        OauthAuditLog.objects.create(
-            user=request.user,
-            event="session_revoked",
-            metadata={"session_id": session.id},
-        )
+        record("session_revoked", user=request.user, session_id=session.id)
 
         return Response(
             success_envelope(
