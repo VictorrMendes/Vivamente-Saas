@@ -3,7 +3,7 @@ import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { createMemoryHistory, createRouter } from 'vue-router';
 import SessionPage from './SessionPage.vue';
-import { useAuthStore } from '@/stores/auth';
+import { mockLogin } from '@/test/mockLogin';
 
 // Salvamento automático, contexto da sessão anterior e correção do prontuário depois de concluir.
 enableAutoUnmount(afterEach);
@@ -60,7 +60,7 @@ const disabled = (w: ReturnType<typeof mount>) => w.findAll('textarea').map((t) 
 describe('SessionPage — salvamento automático', () => {
   beforeEach(() => {
     setActivePinia(createPinia());
-    useAuthStore().mockLogin('THERAPIST');
+    mockLogin('THERAPIST');
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
   });
   afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
@@ -138,7 +138,7 @@ describe('SessionPage — salvamento automático', () => {
 });
 
 describe('SessionPage — sessão anterior e correção depois de concluir', () => {
-  beforeEach(() => { setActivePinia(createPinia()); useAuthStore().mockLogin('THERAPIST'); });
+  beforeEach(() => { setActivePinia(createPinia()); mockLogin('THERAPIST'); });
   afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
   it('mostra na lateral os pontos de atenção e importantes da sessão anterior, ignorando o registro desta consulta e os posteriores', async () => {

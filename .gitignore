@@ -24,5 +24,4 @@ out/
 AGENTS.md
 skills-lock.json
 backup-git-*/
-/frontend/frontend-plataforma/dev/
 .ai-memory.toml

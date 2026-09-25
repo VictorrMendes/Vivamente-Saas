@@ -4,6 +4,7 @@ import { createPinia, setActivePinia } from 'pinia';
 import { createMemoryHistory, createRouter } from 'vue-router';
 import ConfiguracoesPage from './ConfiguracoesPage.vue';
 import { useAuthStore } from '@/stores/auth';
+import { mockLogin } from '@/test/mockLogin';
 
 const json = (body: unknown) => new Response(JSON.stringify(body));
 const clickButton = (label: string) =>
@@ -25,7 +26,7 @@ describe('ConfiguracoesPage — encerrar todas as sessões', () => {
   let fetchMock: ReturnType<typeof vi.fn>;
   beforeEach(() => {
     setActivePinia(createPinia());
-    useAuthStore().mockLogin('THERAPIST');
+    mockLogin('THERAPIST');
     fetchMock = vi.fn((url: string) => Promise.resolve(url.endsWith('/api/v1/me')
       ? json({ data: { id: 1, firebaseUid: 'u', email: 't@example.com', role: 'THERAPIST', active: true } })
       : json({ data: { revoked: true } })));

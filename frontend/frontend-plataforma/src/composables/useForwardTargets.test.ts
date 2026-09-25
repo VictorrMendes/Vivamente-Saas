@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
-import { useAuthStore } from '@/stores/auth';
 import { useForwardTargets } from './useForwardTargets';
+import { mockLogin } from '@/test/mockLogin';
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 const professional = (id: number) => ({
@@ -11,7 +11,7 @@ const professional = (id: number) => ({
 describe('useForwardTargets', () => {
   beforeEach(() => {
     setActivePinia(createPinia());
-    useAuthStore().mockLogin('ADMIN');
+    mockLogin('ADMIN');
   });
   afterEach(() => vi.unstubAllGlobals());
 

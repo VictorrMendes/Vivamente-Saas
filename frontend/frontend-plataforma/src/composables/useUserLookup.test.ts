@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
-import { useAuthStore } from '@/stores/auth';
 import { useUserLookup } from './useUserLookup';
+import { mockLogin } from '@/test/mockLogin';
 
 function pending() {
   let resolve!: (response: Response) => void;
@@ -11,7 +11,7 @@ function pending() {
 const response = (email: string, status = 200) => new Response(JSON.stringify({ data: [{ id: 1, email, role: 'THERAPIST', active: true }] }), { status });
 
 describe('busca de contas em paralelo', () => {
-  beforeEach(() => { setActivePinia(createPinia()); useAuthStore().mockLogin('ADMIN'); });
+  beforeEach(() => { setActivePinia(createPinia()); mockLogin('ADMIN'); });
   afterEach(() => vi.unstubAllGlobals());
 
   it.each([200, 503])('ignora resposta antiga HTTP %i depois do resultado mais recente', async (status) => {

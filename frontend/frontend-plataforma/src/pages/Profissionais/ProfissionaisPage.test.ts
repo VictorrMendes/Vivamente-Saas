@@ -3,7 +3,7 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { createMemoryHistory, createRouter } from 'vue-router';
 import ProfissionaisPage from './ProfissionaisPage.vue';
-import { useAuthStore } from '@/stores/auth';
+import { mockLogin } from '@/test/mockLogin';
 
 function buildRouter() {
   return createRouter({
@@ -34,7 +34,7 @@ function stubFetch(userSearchCalls: { count: number }) {
 
 async function renderPage(path = '/profissionais') {
   setActivePinia(createPinia());
-  useAuthStore().mockLogin('ADMIN');
+  mockLogin('ADMIN');
   const router = buildRouter();
   router.push(path);
   await router.isReady();

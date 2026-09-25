@@ -3,8 +3,8 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { createMemoryHistory, createRouter } from 'vue-router';
 import ClienteDetailPage from './ClienteDetailPage.vue';
-import { useAuthStore } from '@/stores/auth';
 import { useToast } from '@/composables/useToast';
+import { mockLogin } from '@/test/mockLogin';
 
 function buildRouter() {
   return createRouter({
@@ -32,7 +32,7 @@ function stubFetch() {
 
 async function renderPage(role: 'ADMIN' | 'THERAPIST') {
   setActivePinia(createPinia());
-  useAuthStore().mockLogin(role);
+  mockLogin(role);
   vi.stubGlobal('fetch', stubFetch());
   const router = buildRouter();
   router.push('/clientes/1');
@@ -90,7 +90,7 @@ function richFetch(patchStatus = 200) {
 
 async function renderRich(role: 'ADMIN' | 'THERAPIST', fetchMock = richFetch()) {
   setActivePinia(createPinia());
-  useAuthStore().mockLogin(role);
+  mockLogin(role);
   vi.stubGlobal('fetch', fetchMock);
   const router = buildRouter();
   router.push('/clientes/1');

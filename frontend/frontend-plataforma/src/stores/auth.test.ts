@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
 import { useAuthStore } from './auth';
+import { mockLogin } from '@/test/mockLogin';
 
 describe('authStore — envelope do Oauth', () => {
   beforeEach(() => {
@@ -36,7 +37,7 @@ describe('authStore — envelope do Oauth', () => {
     expect(auth.isAuthenticated).toBe(true);
   });
 
-  it('no refresh, atualiza só idToken/expiresAt e preserva user (contrato real do Back só devolve idToken+expiresIn; refreshToken vive num cookie httpOnly, nunca em memória JS)', async () => {
+  it('no refresh, atualiza só idToken e preserva user (contrato real do Back só devolve idToken+expiresIn; refreshToken vive num cookie httpOnly, nunca em memória JS)', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn().mockResolvedValue(new Response(JSON.stringify({ data: { idToken: 'novo-token', expiresIn: 7200 } }), { status: 200 })),
@@ -52,7 +53,6 @@ describe('authStore — envelope do Oauth', () => {
     expect(auth.idToken).toBe('novo-token');
     expect(auth.user?.email).toBe('test@example.com');
     expect(auth.role).toBe('THERAPIST');
-    expect(auth.expiresAt).toBeGreaterThan(Date.now() + 7190000);
   });
 
   it('envia o campo "password" (não "senha") no corpo do login, conforme o serializer real do Oauth', async () => {
@@ -93,7 +93,7 @@ describe('authStore — envelope do Oauth', () => {
 
   it('limpa a sessão imediatamente mesmo se logout remoto falhar', async () => {
     const auth = useAuthStore();
-    auth.mockLogin();
+    mockLogin();
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));
     const logout = auth.logout();
     expect(auth.idToken).toBeNull();
@@ -102,7 +102,7 @@ describe('authStore — envelope do Oauth', () => {
 
   it.each([null, 'expired-token'])('solicita limpeza do cookie mesmo com token ausente ou expirado (%s)', async (token) => {
     const auth = useAuthStore();
-    auth.$patch({ idToken: token, expiresAt: Date.now() - 1000 });
+    auth.$patch({ idToken: token });
     const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 200 }));
     vi.stubGlobal('fetch', fetchMock);
     await auth.logout();
@@ -116,7 +116,7 @@ describe('authStore — envelope do Oauth', () => {
 
   it('não restaura a sessão se logout ocorrer durante refresh', async () => {
     const auth = useAuthStore();
-    auth.mockLogin();
+    mockLogin();
     let resolve!: (response: Response) => void;
     vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>((done) => { resolve = done; })));
     const refreshing = auth.refresh();
@@ -129,7 +129,7 @@ describe('authStore — envelope do Oauth', () => {
   it('não persiste tokens no armazenamento do navegador', async () => {
     const storage = vi.spyOn(Storage.prototype, 'setItem');
     const auth = useAuthStore();
-    auth.mockLogin();
+    mockLogin();
     auth.clearSession();
     expect(storage).not.toHaveBeenCalled();
     storage.mockRestore();

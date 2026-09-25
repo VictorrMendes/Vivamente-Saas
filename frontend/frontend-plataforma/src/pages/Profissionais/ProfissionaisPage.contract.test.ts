@@ -2,13 +2,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { createMemoryHistory, createRouter } from 'vue-router';
-import { useAuthStore } from '@/stores/auth';
 import ProfissionaisPage from './ProfissionaisPage.vue';
+import { mockLogin } from '@/test/mockLogin';
 
 describe('Profissionais — contrato real de leitura', () => {
   beforeEach(() => {
     setActivePinia(createPinia());
-    useAuthStore().mockLogin('ADMIN');
+    mockLogin('ADMIN');
     vi.stubGlobal('fetch', vi.fn(async (url: string) => new Response(JSON.stringify({
       data: url.includes('/specialties')
         ? [{ id: 7, name: 'Psicologia' }]

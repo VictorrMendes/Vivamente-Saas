@@ -3,7 +3,7 @@ import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { createMemoryHistory, createRouter } from 'vue-router';
 import SessionPage from './SessionPage.vue';
-import { useAuthStore } from '@/stores/auth';
+import { mockLogin } from '@/test/mockLogin';
 
 enableAutoUnmount(afterEach);
 
@@ -35,7 +35,7 @@ async function render() {
 }
 
 describe('SessionPage — atendimento com cronômetro e prontuário', () => {
-  beforeEach(() => { setActivePinia(createPinia()); useAuthStore().mockLogin('THERAPIST'); });
+  beforeEach(() => { setActivePinia(createPinia()); mockLogin('THERAPIST'); });
   afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
   it('mostra paciente e os 4 blocos do prontuário; campos ativos só em atendimento', async () => {
@@ -130,7 +130,7 @@ describe('SessionPage — atendimento com cronômetro e prontuário', () => {
 });
 
 describe('SessionPage — limite do prontuário', () => {
-  beforeEach(() => { setActivePinia(createPinia()); useAuthStore().mockLogin('THERAPIST'); });
+  beforeEach(() => { setActivePinia(createPinia()); mockLogin('THERAPIST'); });
   afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
   it('400 do Back ao salvar mostra a mensagem do limite com o nome do bloco, não o erro genérico', async () => {

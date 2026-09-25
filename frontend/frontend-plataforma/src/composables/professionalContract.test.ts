@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
-import { useAuthStore } from '@/stores/auth';
 import { useProfessional } from './useProfessional';
 import { useMyPublicProfile } from './useMyPublicProfile';
+import { mockLogin } from '@/test/mockLogin';
 
 const base = { id: 1, user: 2, full_name: 'Teste', slug: 'teste', bio: '', is_public: true };
 const read = { ...base, specialties: [{ id: 7, name: 'Psicologia' }] };
@@ -11,7 +11,7 @@ const json = (body: unknown) => new Response(JSON.stringify(body));
 describe('Profissionais — serializers de leitura e escrita', () => {
   beforeEach(() => {
     setActivePinia(createPinia());
-    useAuthStore().mockLogin('ADMIN');
+    mockLogin('ADMIN');
   });
   afterEach(() => vi.unstubAllGlobals());
 
@@ -32,7 +32,7 @@ describe('Profissionais — serializers de leitura e escrita', () => {
   });
 
   it('carrega o perfil do terapeuta e normaliza a resposta de public-profile', async () => {
-    useAuthStore().mockLogin('THERAPIST');
+    mockLogin('THERAPIST');
     vi.stubGlobal('fetch', vi.fn()
       .mockResolvedValueOnce(json({ data: [read] }))
       .mockResolvedValueOnce(json({ data: { ...base, specialties: [] } })));

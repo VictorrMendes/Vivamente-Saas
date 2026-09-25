@@ -1,14 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
-import { useAuthStore } from '@/stores/auth';
 import { usePackages } from './usePackages';
+import { mockLogin } from '@/test/mockLogin';
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 
 describe('usePackages — sessões restantes e edição de status', () => {
   beforeEach(() => {
     setActivePinia(createPinia());
-    useAuthStore().mockLogin('THERAPIST');
+    mockLogin('THERAPIST');
   });
   afterEach(() => vi.unstubAllGlobals());
 

@@ -4,8 +4,8 @@ import { createPinia, setActivePinia } from 'pinia';
 import { createMemoryHistory, createRouter } from 'vue-router';
 import AgendaPage from './AgendaPage.vue';
 import ToastHost from '@/components/ui/ToastHost.vue';
-import { useAuthStore } from '@/stores/auth';
 import { useToast } from '@/composables/useToast';
+import { mockLogin } from '@/test/mockLogin';
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 const page = (data: unknown[]) => ({ data, pagination: { page: 1, per_page: 100, total: data.length, total_pages: 1 } });
@@ -41,7 +41,7 @@ const inviteCalls = (calls: Call[]) => calls.filter((c) => c.url.includes('/requ
 describe('AgendaPage — convite de confirmação e edição após o início', () => {
   beforeEach(() => {
     setActivePinia(createPinia());
-    useAuthStore().mockLogin('THERAPIST');
+    mockLogin('THERAPIST');
     vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
   });
   afterEach(() => {

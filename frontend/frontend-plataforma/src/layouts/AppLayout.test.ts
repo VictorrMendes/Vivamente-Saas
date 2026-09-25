@@ -4,6 +4,7 @@ import { createPinia, setActivePinia } from 'pinia';
 import { createMemoryHistory, createRouter } from 'vue-router';
 import AppLayout from './AppLayout.vue';
 import { useAuthStore } from '@/stores/auth';
+import { mockLogin } from '@/test/mockLogin';
 
 // AppLayout não entra na tabela de rotas aqui - ele tem seu próprio
 // <RouterView/> interno; se ele também fosse o componente da rota "/",
@@ -40,7 +41,7 @@ describe('AppLayout — nome de exibição', () => {
 
   it('THERAPIST: busca o Professional e mostra o nome completo, não o e-mail', async () => {
     setActivePinia(createPinia());
-    useAuthStore().mockLogin('THERAPIST');
+    mockLogin('THERAPIST');
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(
       json({ data: [{ id: 1, user: 1, slug: 'camila', fullName: 'Camila Nogueira Rocha', bio: '', isPublic: true, specialtyIds: [] }], pagination: { page: 1, per_page: 1, total: 1, total_pages: 1 } }),
     ));
@@ -57,7 +58,7 @@ describe('AppLayout — nome de exibição', () => {
 
   it('THERAPIST sem perfil carregado ainda: cai pro e-mail em vez de mostrar vazio', async () => {
     setActivePinia(createPinia());
-    useAuthStore().mockLogin('THERAPIST');
+    mockLogin('THERAPIST');
     vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})));
 
     const wrapper = await renderLayout();
@@ -67,7 +68,7 @@ describe('AppLayout — nome de exibição', () => {
 
   it('ADMIN: mostra o e-mail direto, sem tentar buscar Professional (não existe pra ADMIN)', async () => {
     setActivePinia(createPinia());
-    useAuthStore().mockLogin('ADMIN');
+    mockLogin('ADMIN');
     const fetchMock = vi.fn().mockResolvedValue(json({ data: [], pagination: { page: 1, per_page: 1, total: 0, total_pages: 1 } }));
     vi.stubGlobal('fetch', fetchMock);
 
@@ -84,7 +85,7 @@ describe('AppLayout — nome de exibição', () => {
   it('encerra a sessão pelo cabeçalho fora de Configurações', async () => {
     setActivePinia(createPinia());
     const auth = useAuthStore();
-    auth.mockLogin('ADMIN');
+    mockLogin('ADMIN');
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 204 })));
     const wrapper = await renderLayout();
     await wrapper.get('header button[aria-label="Sair da conta"]').trigger('click');

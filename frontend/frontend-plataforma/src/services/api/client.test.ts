@@ -7,6 +7,7 @@ vi.mock('@/router', () => ({
 import { router } from '@/router';
 import { useAuthStore } from '@/stores/auth';
 import { ApiError, backApi, oauthApi } from './client';
+import { mockLogin } from '@/test/mockLogin';
 
 const session = {
   idToken: 'new-token', expiresIn: 3600,
@@ -19,7 +20,7 @@ describe('client — renovação e expiração', () => {
   beforeEach(() => {
     setActivePinia(createPinia());
     vi.clearAllMocks();
-    useAuthStore().mockLogin('THERAPIST');
+    mockLogin('THERAPIST');
   });
   afterEach(() => vi.unstubAllGlobals());
 
@@ -92,7 +93,7 @@ describe('client — renovação e expiração', () => {
     const fetchMock = vi.fn(() => new Promise<Response>((done) => { resolve = done; }));
     vi.stubGlobal('fetch', fetchMock);
     const request = backApi('/resource');
-    useAuthStore().mockLogin('ADMIN');
+    mockLogin('ADMIN');
     resolve(unauthorized());
     await expect(request).rejects.toBeInstanceOf(ApiError);
     expect(useAuthStore().role).toBe('ADMIN');
