@@ -1,6 +1,7 @@
 from rest_framework import serializers
 
 from config.limits import PAYMENT_DESCRIPTION_MAX
+from config.serializers import OwnerWriteMixin
 
 from .models import Payment
 
@@ -38,6 +39,5 @@ class PaymentWriteSerializer(serializers.ModelSerializer):
         extra_kwargs = {"description": {"max_length": PAYMENT_DESCRIPTION_MAX}}
 
 
-class PaymentSelfWriteSerializer(PaymentWriteSerializer):
-    class Meta(PaymentWriteSerializer.Meta):
-        read_only_fields = PaymentWriteSerializer.Meta.read_only_fields + ["professional"]
+class PaymentSelfWriteSerializer(OwnerWriteMixin, PaymentWriteSerializer):
+    pass

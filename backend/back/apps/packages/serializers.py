@@ -1,6 +1,7 @@
 from rest_framework import serializers
 
 from config.limits import DESCRIPTION_MAX, NOTES_MAX, VALIDITY_DAYS_MAX
+from config.serializers import OwnerWriteMixin
 
 from apps.accounts.models import User
 from apps.clients.models import Client
@@ -20,6 +21,17 @@ def scope_related_fields(serializer, names):
             field.queryset = field.queryset.none()
         # A foreign ID and a nonexistent ID have the same external response.
         field.error_messages["does_not_exist"] = "Registro não encontrado."
+
+
+class SessionsAndValueRulesMixin:
+    """Regras de pacote e de plano: sessão zerada ou valor negativo corrompem a contagem e o financeiro."""
+
+    def validate(self, attrs):
+        if "total_sessions" in attrs and attrs["total_sessions"] < 1:
+            raise serializers.ValidationError({"total_sessions": "Deve ser pelo menos 1."})
+        if "total_value" in attrs and attrs["total_value"] < 0:
+            raise serializers.ValidationError({"total_value": "Não pode ser negativo."})
+        return attrs
 
 
 PACKAGE_FIELDS = [
@@ -52,7 +64,7 @@ class PackageSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
 
-class PackageWriteSerializer(serializers.ModelSerializer):
+class PackageWriteSerializer(SessionsAndValueRulesMixin, serializers.ModelSerializer):
     used_sessions = serializers.IntegerField(read_only=True)
     remaining_sessions = serializers.IntegerField(read_only=True)
 
@@ -66,18 +78,9 @@ class PackageWriteSerializer(serializers.ModelSerializer):
         read_only_fields = ["id", "used_sessions", "remaining_sessions", "created_at", "updated_at"]
         extra_kwargs = {"notes": {"max_length": NOTES_MAX}}
 
-    def validate(self, attrs):
-        # Mesmas regras do PackagePlan: sessão zerada ou valor negativo corrompem contagem e financeiro.
-        if "total_sessions" in attrs and attrs["total_sessions"] < 1:
-            raise serializers.ValidationError({"total_sessions": "Deve ser pelo menos 1."})
-        if "total_value" in attrs and attrs["total_value"] < 0:
-            raise serializers.ValidationError({"total_value": "Não pode ser negativo."})
-        return attrs
 
-
-class PackageSelfWriteSerializer(PackageWriteSerializer):
-    class Meta(PackageWriteSerializer.Meta):
-        read_only_fields = PackageWriteSerializer.Meta.read_only_fields + ["professional"]
+class PackageSelfWriteSerializer(OwnerWriteMixin, PackageWriteSerializer):
+    pass
 
 
 PLAN_FIELDS = [
@@ -93,7 +96,7 @@ class PackagePlanSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
 
-class PackagePlanWriteSerializer(serializers.ModelSerializer):
+class PackagePlanWriteSerializer(SessionsAndValueRulesMixin, serializers.ModelSerializer):
     class Meta:
         model = PackagePlan
         fields = PLAN_FIELDS
@@ -103,17 +106,9 @@ class PackagePlanWriteSerializer(serializers.ModelSerializer):
             "validity_days": {"min_value": 1, "max_value": VALIDITY_DAYS_MAX},
         }
 
-    def validate(self, attrs):
-        if "total_sessions" in attrs and attrs["total_sessions"] < 1:
-            raise serializers.ValidationError({"total_sessions": "Deve ser pelo menos 1."})
-        if "total_value" in attrs and attrs["total_value"] < 0:
-            raise serializers.ValidationError({"total_value": "Não pode ser negativo."})
-        return attrs
 
-
-class PackagePlanSelfWriteSerializer(PackagePlanWriteSerializer):
-    class Meta(PackagePlanWriteSerializer.Meta):
-        read_only_fields = PackagePlanWriteSerializer.Meta.read_only_fields + ["professional"]
+class PackagePlanSelfWriteSerializer(OwnerWriteMixin, PackagePlanWriteSerializer):
+    pass
 
 
 class AssignPlanSerializer(serializers.Serializer):

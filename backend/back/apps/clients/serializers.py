@@ -1,6 +1,7 @@
 from rest_framework import serializers
 
 from config.limits import NOTES_MAX
+from config.serializers import OwnerWriteMixin
 
 from .models import Client
 
@@ -35,6 +36,5 @@ class ClientWriteSerializer(serializers.ModelSerializer):
         extra_kwargs = {"administrative_notes": {"max_length": NOTES_MAX}}
 
 
-class ClientSelfWriteSerializer(ClientWriteSerializer):
-    class Meta(ClientWriteSerializer.Meta):
-        read_only_fields = ClientWriteSerializer.Meta.read_only_fields + ["professional"]
+class ClientSelfWriteSerializer(OwnerWriteMixin, ClientWriteSerializer):
+    pass

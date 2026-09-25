@@ -3,11 +3,9 @@ from rest_framework import status as http_status
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
-from apps.accounts.models import User
 from apps.audit.services import log_action
 from config.responses import envelope
-from config.mixins import ProfessionalScopedQuerysetMixin
-from config.viewsets import EnvelopeModelViewSet
+from config.viewsets import ProfessionalResourceViewSet, RoleSerializers
 
 from . import services
 from .models import Package, PackagePlan
@@ -22,23 +20,20 @@ from .serializers import (
 )
 
 
-class PackageViewSet(ProfessionalScopedQuerysetMixin, EnvelopeModelViewSet):
+class PackageViewSet(ProfessionalResourceViewSet):
     queryset = Package.objects.select_related("professional", "client")
+    role_serializers = RoleSerializers(
+        read=PackageSerializer, admin_write=PackageWriteSerializer, owner_write=PackageSelfWriteSerializer
+    )
+    audit_resource = "package"
     filterset_fields = ["client", "status"]
     ordering_fields = ["created_at", "start_date"]
 
-    def get_serializer_class(self):
-        if self.action in ("list", "retrieve"):
-            return PackageSerializer
-        if getattr(self, "swagger_fake_view", False):
-            return PackageWriteSerializer
-        if self.request.user.role != User.ADMIN:
-            return PackageSelfWriteSerializer
-        return PackageWriteSerializer
-
-    def perform_create(self, serializer):
+    def create_record(self, serializer):
         services.create_package(self.request.user, serializer)
-        log_action(self.request.user, "create", "package", serializer.instance.id)
+
+    def update_record(self, serializer):
+        services.update_package(serializer)
 
     @extend_schema(request=AssignPlanSerializer, responses={201: PackageSerializer})
     @action(detail=False, methods=["post"])
@@ -53,39 +48,20 @@ class PackageViewSet(ProfessionalScopedQuerysetMixin, EnvelopeModelViewSet):
         log_action(request.user, "assign_plan", "package", package.id)
         return Response(envelope(PackageSerializer(package).data, request), status=http_status.HTTP_201_CREATED)
 
-    def perform_update(self, serializer):
-        services.update_package(serializer)
-        log_action(self.request.user, "update", "package", serializer.instance.id)
 
-    def perform_destroy(self, instance):
-        log_action(self.request.user, "delete", "package", instance.id)
-        instance.delete()
-
-
-class PackagePlanViewSet(ProfessionalScopedQuerysetMixin, EnvelopeModelViewSet):
+class PackagePlanViewSet(ProfessionalResourceViewSet):
     """Catálogo de planos (modelos de pacote) do profissional."""
 
     queryset = PackagePlan.objects.select_related("professional", "service")
+    role_serializers = RoleSerializers(
+        read=PackagePlanSerializer, admin_write=PackagePlanWriteSerializer, owner_write=PackagePlanSelfWriteSerializer
+    )
+    audit_resource = "package_plan"
     filterset_fields = ["service"]
     ordering_fields = ["name", "created_at", "total_value"]
 
-    def get_serializer_class(self):
-        if self.action in ("list", "retrieve"):
-            return PackagePlanSerializer
-        if getattr(self, "swagger_fake_view", False):
-            return PackagePlanWriteSerializer
-        if self.request.user.role != User.ADMIN:
-            return PackagePlanSelfWriteSerializer
-        return PackagePlanWriteSerializer
-
-    def perform_create(self, serializer):
+    def create_record(self, serializer):
         services.create_plan(self.request.user, serializer)
-        log_action(self.request.user, "create", "package_plan", serializer.instance.id)
 
-    def perform_update(self, serializer):
+    def update_record(self, serializer):
         services.update_plan(serializer)
-        log_action(self.request.user, "update", "package_plan", serializer.instance.id)
-
-    def perform_destroy(self, instance):
-        log_action(self.request.user, "delete", "package_plan", instance.id)
-        instance.delete()

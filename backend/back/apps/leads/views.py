@@ -6,12 +6,10 @@ from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
-from apps.accounts.models import User
 from apps.audit.services import log_action
 from apps.clients.serializers import ClientSerializer
-from config.mixins import ProfessionalScopedQuerysetMixin
 from config.responses import envelope
-from config.viewsets import EnvelopeModelViewSet
+from config.viewsets import ProfessionalResourceViewSet, RoleSerializers
 
 from . import services
 from .models import Lead
@@ -24,32 +22,21 @@ from .serializers import (
 )
 
 
-class LeadViewSet(ProfessionalScopedQuerysetMixin, EnvelopeModelViewSet):
+class LeadViewSet(ProfessionalResourceViewSet):
     queryset = Lead.objects.select_related("professional", "service")
+    role_serializers = RoleSerializers(
+        read=LeadSerializer, admin_write=LeadWriteSerializer, owner_write=LeadSelfWriteSerializer
+    )
+    audit_resource = "lead"
     filterset_fields = ["status", "professional"]
     search_fields = ["name"]
     ordering_fields = ["created_at", "status"]
 
-    def get_serializer_class(self):
-        if self.action in ("list", "retrieve"):
-            return LeadSerializer
-        if getattr(self, "swagger_fake_view", False):
-            return LeadWriteSerializer
-        if self.request.user.role != User.ADMIN:
-            return LeadSelfWriteSerializer
-        return LeadWriteSerializer
-
-    def perform_create(self, serializer):
+    def create_record(self, serializer):
         services.create_lead(self.request.user, serializer)
-        log_action(self.request.user, "create", "lead", serializer.instance.id)
 
-    def perform_update(self, serializer):
+    def update_record(self, serializer):
         services.update_lead(serializer)
-        log_action(self.request.user, "update", "lead", serializer.instance.id)
-
-    def perform_destroy(self, instance):
-        log_action(self.request.user, "delete", "lead", instance.id)
-        instance.delete()
 
     @extend_schema(request=LeadStatusSerializer, responses=LeadSerializer)
     @action(detail=True, methods=["patch"], url_path="status")
