@@ -70,3 +70,30 @@ describe('PacotesPage — catálogo de pacotes', () => {
     expect(calls.some((c) => c.method === 'PATCH')).toBe(false);
   });
 });
+
+describe('PacotesPage — nome do serviço do pacote', () => {
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  async function renderWithServices(services: (url: string) => Promise<Response>) {
+    setActivePinia(createPinia());
+    useAuthStore().mockLogin('THERAPIST');
+    vi.stubGlobal('fetch', vi.fn((url: string) => (url.includes('/services')
+      ? services(url) : Promise.resolve(json(page([{ ...plan, service: 3 }]))))));
+    const wrapper = mount(PacotesPage);
+    await flushPromises();
+    return wrapper;
+  }
+
+  it('serviços ainda carregando ou com falha: não mostra "Serviço removido"', async () => {
+    expect((await renderWithServices(() => new Promise(() => {}))).text()).not.toContain('Serviço removido');
+    expect((await renderWithServices(() => Promise.reject(new TypeError('offline')))).text()).not.toContain('Serviço removido');
+  });
+
+  it('acha o nome do serviço mesmo além da 1ª página', async () => {
+    const wrapper = await renderWithServices((url) => Promise.resolve(json({
+      data: url.includes('page=2') ? [{ id: 3, name: 'Psicoterapia', price: '150.00' }] : [{ id: 1, name: 'Outro', price: '1.00' }],
+      pagination: { page: url.includes('page=2') ? 2 : 1, per_page: 100, total: 101, total_pages: 2 },
+    })));
+    expect(wrapper.text()).toContain('Psicoterapia');
+  });
+});

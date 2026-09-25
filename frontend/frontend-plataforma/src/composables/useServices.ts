@@ -1,7 +1,9 @@
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import { backApi } from '@/services/api/client';
-import type { ApiEnvelope, PaginatedEnvelope } from '@/types/api';
+import { fetchAllPages } from '@/lib/fetchAllPages';
+import type { ApiEnvelope } from '@/types/api';
 import type { NewService, Service } from '@/types/service';
+import { useAction, useLoadState } from './useRequestState';
 
 // O Back serializa `price` como string decimal ("150.00") — convertemos pra
 // number na entrada e de volta pra string só na saída, pro resto do app
@@ -16,81 +18,61 @@ function toWirePrice(service: NewService) {
 
 export function useServices() {
   const services = ref<Service[]>([]);
-  const loading = ref(false);
-  const showLoading = ref(false);
-  const error = ref<string | null>(null);
-  const saving = ref(false);
+  const list = useLoadState();
   const saveError = ref<string | null>(null);
-  const removingId = ref<number | null>(null);
+  const save = useAction('Não foi possível salvar o serviço. Tente novamente.', saveError);
+  const removal = useAction('Não foi possível excluir o serviço. Tente novamente.', saveError);
 
-  async function load() {
-    loading.value = true;
-    error.value = null;
-    const delayTimer = setTimeout(() => {
-      if (loading.value) showLoading.value = true;
-    }, 300);
+  const load = () =>
+    list.run(
+      () => fetchAllPages<Service>('/api/v1/services'),
+      (all) => { services.value = all.map(parsePrice); },
+      'Não foi possível carregar os serviços. Tente novamente em instantes.',
+    );
 
-    try {
-      const res = await backApi<PaginatedEnvelope<Service>>('/api/v1/services?per_page=100');
-      services.value = res.data.map(parsePrice);
-    } catch {
-      error.value = 'Não foi possível carregar os serviços. Tente novamente em instantes.';
-    } finally {
-      clearTimeout(delayTimer);
-      loading.value = false;
-      showLoading.value = false;
-    }
-  }
+  // Nome para exibir; '' se ainda não carregou ou falhou. Serviço excluído chega como null no pacote
+  // (SET_NULL no Back), então "não achei" nunca significa "removido".
+  const serviceName = computed(() => {
+    const map = new Map(services.value.map((s) => [s.id, s.name]));
+    return (id: number) => map.get(id) ?? '';
+  });
 
   async function create(service: NewService) {
-    saveError.value = null;
-    saving.value = true;
-    try {
-      const res = await backApi<ApiEnvelope<Service>>('/api/v1/services', {
-        method: 'POST',
-        body: JSON.stringify(toWirePrice(service)),
-      });
-      services.value.push(parsePrice(res.data));
-      return true;
-    } catch {
-      saveError.value = 'Não foi possível salvar o serviço. Tente novamente.';
-      return false;
-    } finally {
-      saving.value = false;
-    }
+    const res = await save.run(() =>
+      backApi<ApiEnvelope<Service>>('/api/v1/services', { method: 'POST', body: JSON.stringify(toWirePrice(service)) }),
+    );
+    if (!res) return false;
+    services.value.push(parsePrice(res.data));
+    return true;
   }
 
   async function update(id: number, patch: NewService) {
-    saveError.value = null;
-    saving.value = true;
-    try {
-      const res = await backApi<ApiEnvelope<Service>>(`/api/v1/services/${id}`, {
-        method: 'PATCH',
-        body: JSON.stringify(toWirePrice(patch)),
-      });
-      const index = services.value.findIndex((s) => s.id === id);
-      if (index !== -1) services.value[index] = parsePrice(res.data);
-      return true;
-    } catch {
-      saveError.value = 'Não foi possível salvar o serviço. Tente novamente.';
-      return false;
-    } finally {
-      saving.value = false;
-    }
+    const res = await save.run(() =>
+      backApi<ApiEnvelope<Service>>(`/api/v1/services/${id}`, { method: 'PATCH', body: JSON.stringify(toWirePrice(patch)) }),
+    );
+    if (!res) return false;
+    const index = services.value.findIndex((s) => s.id === id);
+    if (index !== -1) services.value[index] = parsePrice(res.data);
+    return true;
   }
 
   async function remove(id: number) {
-    saveError.value = null;
-    removingId.value = id;
-    try {
-      await backApi<void>(`/api/v1/services/${id}`, { method: 'DELETE' });
-      services.value = services.value.filter((s) => s.id !== id);
-    } catch {
-      saveError.value = 'Não foi possível excluir o serviço. Tente novamente.';
-    } finally {
-      removingId.value = null;
-    }
+    const removed = await removal.run(() => backApi<void>(`/api/v1/services/${id}`, { method: 'DELETE' }), id);
+    if (removed !== null) services.value = services.value.filter((s) => s.id !== id);
   }
 
-  return { services, loading, showLoading, error, saving, saveError, removingId, load, create, update, remove };
+  return {
+    services,
+    serviceName,
+    loading: list.loading,
+    showLoading: list.showLoading,
+    error: list.error,
+    saving: save.pending,
+    saveError,
+    removingId: removal.pendingId,
+    load,
+    create,
+    update,
+    remove,
+  };
 }

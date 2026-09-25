@@ -221,5 +221,66 @@ describe('AppointmentForm — preenchimento pelo plano do cliente e recorrência
     const payload = wrapper.emitted('submit')![0]![0] as Record<string, unknown>;
     expect(payload).toMatchObject({ client: 1, service: 7, package: 10, price: 150, recurrence: 'BIWEEKLY', occurrences: 3 });
   });
+
+  it('pacote com 1 sessão restante: repetição desabilitada com explicação (sem "entre 2 e 1")', async () => {
+    const last: Package[] = [{ ...plan[0]!, remainingSessions: 1 }, plan[1]!];
+    const wrapper = mountForm({ services, packages: last });
+    await control(wrapper, 'Cliente').setValue('1');
+    expect((control(wrapper, 'Repetir').element as HTMLSelectElement).disabled).toBe(true);
+    expect(wrapper.text()).toContain('só 1 sessão restante');
+    await wrapper.find('form').trigger('submit.prevent');
+    expect(wrapper.emitted('submit')![0]![0]).not.toHaveProperty('recurrence');
+  });
+
+  it('com poucas sessões restantes o total de consultas acompanha o saldo', async () => {
+    const three: Package[] = [{ ...plan[0]!, remainingSessions: 3 }, plan[1]!];
+    const wrapper = mountForm({ services, packages: three });
+    await control(wrapper, 'Repetir').setValue('WEEKLY'); // 4 é o padrão, mas ainda sem pacote (máx. 52)
+    await control(wrapper, 'Cliente').setValue('1'); // escolhe o pacote de 3 sessões
+    expect((control(wrapper, 'Total de consultas').element as HTMLInputElement).value).toBe('3');
+  });
+
+  it('serviço e valor digitados à mão não são apagados ao escolher um cliente sem pacote', async () => {
+    const wrapper = mountForm({ services, packages: plan });
+    await control(wrapper, 'Serviço').setValue('8');
+    await control(wrapper, 'Valor').setValue('333');
+    await control(wrapper, 'Cliente').setValue('2'); // plano do cliente 2 está concluído: sem pacote utilizável
+    expect((control(wrapper, 'Serviço').element as HTMLSelectElement).value).toBe('8');
+    expect((control(wrapper, 'Valor').element as HTMLInputElement).value).toBe('333');
+  });
+
+  it('pacotes que chegam depois (sem pacote utilizável para o cliente) não apagam serviço e valor digitados', async () => {
+    const wrapper = mountForm({ services, packages: [] });
+    await control(wrapper, 'Cliente').setValue('2');
+    await control(wrapper, 'Serviço').setValue('8');
+    await control(wrapper, 'Valor').setValue('333');
+    await wrapper.setProps({ packages: plan }); // resposta lenta de /packages
+    expect((control(wrapper, 'Serviço').element as HTMLSelectElement).value).toBe('8');
+    expect((control(wrapper, 'Valor').element as HTMLInputElement).value).toBe('333');
+  });
 });
 
+describe('AppointmentForm — depois do início do atendimento', () => {
+  const started = (status: 'IN_PROGRESS' | 'COMPLETED'): Appointment => ({
+    id: 3, client: 1, startsAt: '2027-01-01T13:00:00Z', endsAt: '2027-01-01T13:50:00Z', status, price: 150, notes: 'Antes',
+  });
+  const disabledIds = (wrapper: ReturnType<typeof mountForm>) =>
+    wrapper.findAll('select, input').filter((el) => (el.element as HTMLInputElement).disabled).map((el) => el.attributes('type') ?? el.element.tagName.toLowerCase());
+
+  it.each(['IN_PROGRESS', 'COMPLETED'] as const)('%s: horário, cliente, serviço e pacote travados; valor e observações editáveis', async (status) => {
+    const wrapper = mountForm({ initial: started(status) });
+    expect(wrapper.text()).toContain('O atendimento já começou');
+    const locked = disabledIds(wrapper);
+    expect(locked.filter((t) => t === 'select')).toHaveLength(4); // cliente, serviço, pacote, modalidade
+    expect(locked).toEqual(expect.arrayContaining(['date', 'time']));
+    const price = wrapper.find('input[type="number"]');
+    expect((price.element as HTMLInputElement).disabled).toBe(false);
+    expect((wrapper.find('textarea').element as HTMLTextAreaElement).disabled).toBe(false);
+  });
+
+  it('consulta pendente continua totalmente editável e sem o aviso', () => {
+    const wrapper = mountForm({ initial: { ...started('IN_PROGRESS'), status: 'PENDING' } });
+    expect(wrapper.text()).not.toContain('O atendimento já começou');
+    expect(disabledIds(wrapper)).toEqual([]);
+  });
+});

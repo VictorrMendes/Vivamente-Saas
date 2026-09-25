@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue';
+import { onMounted, ref, watch } from 'vue';
 import { Package as PackageIcon } from '@lucide/vue';
 import { usePackagePlans } from '@/composables/usePackagePlans';
 import { useServices } from '@/composables/useServices';
@@ -17,12 +17,7 @@ import ModuleBanner from '@/components/layout/ModuleBanner.vue';
 // um cliente e acompanhar o plano dele é no modal "Plano e pagamento" do cliente.
 const toast = useToast();
 const { plans, loading, error, saving, saveError, removingId, load, create, update, remove } = usePackagePlans();
-const { services, load: loadServices } = useServices();
-
-const serviceName = computed(() => {
-  const map = new Map(services.value.map((s) => [s.id, s.name]));
-  return (id: number) => map.get(id) ?? 'Serviço removido';
-});
+const { services, serviceName, load: loadServices } = useServices();
 
 const showNewForm = ref(false);
 watch(saveError, (message) => { if (message) toast.error(message); });
@@ -98,7 +93,7 @@ onMounted(() => {
         <template v-else>
         <div class="flex items-start justify-between gap-2">
           <h2 class="font-display text-h6 text-text">{{ plan.name }}</h2>
-          <Badge v-if="plan.service" variant="primary" size="sm">{{ serviceName(plan.service) }}</Badge>
+          <Badge v-if="plan.service && serviceName(plan.service)" variant="primary" size="sm">{{ serviceName(plan.service) }}</Badge>
         </div>
         <p v-if="plan.description" class="mt-1 text-body-sm text-text-muted">{{ plan.description }}</p>
         <p class="mt-4 font-display text-h4 text-text">{{ formatCurrency(plan.totalValue) }}</p>
