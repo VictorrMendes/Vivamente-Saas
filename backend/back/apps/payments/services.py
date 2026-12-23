@@ -49,7 +49,8 @@ def update_payment(serializer):
     instance = serializer.instance
     client = serializer.validated_data.get("client", instance.client)
     appointment = serializer.validated_data.get("appointment", instance.appointment)
-    ensure_owned(instance.professional, client=client, appointment=appointment)
+    professional = serializer.validated_data.get("professional", instance.professional)
+    ensure_owned(professional, client=client, appointment=appointment)
 
     new_status = serializer.validated_data.get("status")
     extra = {}

@@ -74,6 +74,14 @@ class ForeignIdLooksMissingTests(AuthenticatedAPITestCase):
         self.assertEqual(foreign, missing)
         self.assertEqual(Payment.objects.count(), 1)
 
+    def test_admin_patch_moving_payment_to_another_professional_keeps_foreign_client_out(self):
+        admin = User.objects.create(firebase_uid="own-admin", email="own-admin@teste.com", role=User.ADMIN)
+        self.login(admin)
+        response = self._send("patch", f"/api/v1/payments/{self.payment.id}", {"professional": self.prof_b.id})
+        self.assertEqual(response, (400, "client: Registro não encontrado."))
+        self.payment.refresh_from_db()
+        self.assertEqual((self.payment.professional_id, self.payment.client_id), (self.prof_a.id, self.client_a.id))
+
 
 class EnsureOwnedTests(SimpleTestCase):
     def setUp(self):
