@@ -1,6 +1,14 @@
 name: Steps Tests
 
-on: [push, pull_request]
+# Na main quem chama este workflow é o cd.yml (workflow_call), para não testar duas vezes.
+on:
+  pull_request:
+  push:
+    branches-ignore: [main]
+  workflow_call:
+
+permissions:
+  contents: read
 
 jobs:
   test:
