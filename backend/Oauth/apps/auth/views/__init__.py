@@ -8,12 +8,13 @@
 """
 from .email_verification import EmailResendView, EmailVerifyView
 from .password import PasswordForgotView, PasswordResetView
-from .session import LoginView, LogoutView, MeView, RefreshView, TokenRevokeView
+from .session import LoginVerifyView, LoginView, LogoutView, MeView, RefreshView, TokenRevokeView
 from .users import RegisterView, RoleListView, UserDetailView, UserListView, UserRoleUpdateView
 
 __all__ = [
     "EmailResendView",
     "EmailVerifyView",
+    "LoginVerifyView",
     "LoginView",
     "LogoutView",
     "MeView",

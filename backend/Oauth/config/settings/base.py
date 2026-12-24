@@ -112,6 +112,7 @@ REST_FRAMEWORK = {
     "NUM_PROXIES": int(os.environ.get("NUM_PROXIES", "0")),
     "DEFAULT_THROTTLE_RATES": {
         "anon": "5/min",
+        "login_code": "10/min",
         "user": "20/min",
         "refresh": "20/min",
     },

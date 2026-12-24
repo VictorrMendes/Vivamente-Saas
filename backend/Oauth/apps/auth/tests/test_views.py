@@ -1,3 +1,4 @@
+import re
 from unittest.mock import patch
 
 from django.core.cache import cache
@@ -77,8 +78,10 @@ class LoginViewTests(TestCase):
             firebase_uid="uid_123", email="ana@x.com", role="THERAPIST"
         )
 
+    @patch("apps.auth.services.sign_in_after_second_factor")
+    @patch("resend.Emails.send")
     @patch("apps.auth.services.login_with_password")
-    def test_successful_login_creates_session_and_audit_log(self, mock_login):
+    def test_successful_login_creates_session_and_audit_log(self, mock_login, send, sign_in):
         mock_login.return_value = {
             "idToken": "id-token",
             "refreshToken": "refresh-token",
@@ -86,10 +89,16 @@ class LoginViewTests(TestCase):
             "firebase_uid": "uid_123",
         }
 
-        response = self.client.post(
+        sign_in.return_value = {"idToken": "id-token", "refreshToken": "refresh-token", "expiresIn": 3600}
+        challenge = self.client.post(
             "/oauth/v1/login",
             {"email": "ana@x.com", "password": "senha123"},
             format="json",
+        ).data["data"]["challengeId"]
+        code = re.search(r"<strong>(\d{6})</strong>", send.call_args.args[0]["html"]).group(1)
+
+        response = self.client.post(
+            "/oauth/v1/login/verify", {"challengeId": challenge, "code": code}, format="json"
         )
 
         self.assertEqual(response.status_code, 200)

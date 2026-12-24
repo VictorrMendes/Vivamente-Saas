@@ -1,7 +1,15 @@
 import { defineStore } from 'pinia';
 import type { AuthUser, UserRole } from '@/types/auth';
 import { ApiError } from '@/services/api/errors';
-import { mapOAuthSession, requestOAuthLogin, requestOAuthMe, requestOAuthRefresh, type OAuthSessionDto } from '@/services/api/oauth';
+import {
+  mapOAuthSession,
+  requestOAuthLogin,
+  requestOAuthLoginVerify,
+  requestOAuthMe,
+  requestOAuthRefresh,
+  type LoginChallengeDto,
+  type OAuthSessionDto,
+} from '@/services/api/oauth';
 import { fetchDevSession, readDevRole, writeDevRole } from '@/dev/devAuth';
 
 const OAUTH_URL = import.meta.env.VITE_OAUTH_API_URL as string;
@@ -13,7 +21,7 @@ export const useAuthStore = defineStore('auth', {
   state: () => ({
     // idToken em memória apenas — nunca localStorage (risco de XSS). O
     // refreshToken nem chega a existir aqui: o Oauth emite ele como cookie
-    // httpOnly (Set-Cookie em /oauth/v1/login), nunca legível por JS.
+    // httpOnly (Set-Cookie em /oauth/v1/login/verify), nunca legível por JS.
     idToken: null as string | null,
     user: null as AuthUser | null,
     sessionVersion: 0,
@@ -23,13 +31,18 @@ export const useAuthStore = defineStore('auth', {
     role: (state): UserRole | null => state.user?.role ?? null,
   },
   actions: {
-    async login(email: string, senha: string) {
+    /** Primeira etapa: senha. Não abre sessão; devolve o desafio do código enviado por e-mail. */
+    async login(email: string, senha: string): Promise<LoginChallengeDto> {
       if (!email.trim() || !senha) {
         throw new ApiError(400, 'Informe seu e-mail e sua senha.');
       }
       this.clearSession();
+      return requestOAuthLogin({ email: email.trim(), senha });
+    },
+
+    async verifyLoginCode(challengeId: string, code: string): Promise<void> {
       const version = this.sessionVersion;
-      const session = await requestOAuthLogin({ email: email.trim(), senha });
+      const session = await requestOAuthLoginVerify({ challengeId, code });
       if (version !== this.sessionVersion) throw new ApiError(401, 'Sessão encerrada.');
       this.setSession(session);
     },

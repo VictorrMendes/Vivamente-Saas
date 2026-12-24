@@ -6,6 +6,7 @@ import { useAuthStore } from '@/stores/auth';
 import { ApiError } from '@/services/api/errors';
 import { safeLoginRedirect } from '@/router/redirect';
 import Button from '@/components/ui/Button.vue';
+import LoginCodeModal from './LoginCodeModal.vue';
 import type { UserRole } from '@/types/auth';
 import { inputClass, labelClass } from '@/constants/formClasses';
 
@@ -16,6 +17,12 @@ const route = useRoute();
 const form = reactive({ email: '', password: '' });
 const loading = ref(false);
 const error = ref<string | null>(null);
+
+// Segunda etapa: existe desafio = o modal do código está aberto.
+const challengeId = ref<string | null>(null);
+const codeBusy = ref(false);
+const codeError = ref<string | null>(null);
+const codeNotice = ref<string | null>(null);
 
 // Import dinâmico atrás de `if (import.meta.env.DEV)` — o Vite elimina o
 // módulo inteiro (e as senhas de teste) do bundle de produção. Carregado uma
@@ -39,6 +46,10 @@ function goToRedirect() {
   return router.replace(safeLoginRedirect(route.query.redirect));
 }
 
+function messageFor(err: unknown): string {
+  return err instanceof ApiError ? err.message : 'Não foi possível entrar. Tente novamente.';
+}
+
 async function handleSubmit() {
   if (loading.value) return;
   error.value = null;
@@ -53,13 +64,52 @@ async function handleSubmit() {
       await goToRedirect();
       return;
     }
-    await auth.login(form.email, form.password);
-    await goToRedirect();
+    const challenge = await auth.login(form.email, form.password);
+    codeError.value = null;
+    codeNotice.value = null;
+    challengeId.value = challenge.challengeId;
   } catch (err) {
-    error.value = err instanceof ApiError ? err.message : 'Não foi possível entrar. Tente novamente.';
+    error.value = messageFor(err);
   } finally {
     loading.value = false;
   }
+}
+
+async function runCodeStep(step: () => Promise<void>) {
+  if (codeBusy.value) return;
+  codeBusy.value = true;
+  codeError.value = null;
+  codeNotice.value = null;
+  try {
+    await step();
+  } catch (err) {
+    codeError.value = messageFor(err);
+  } finally {
+    codeBusy.value = false;
+  }
+}
+
+function confirmCode(code: string) {
+  return runCodeStep(async () => {
+    if (!challengeId.value) return;
+    await auth.verifyLoginCode(challengeId.value, code);
+    challengeId.value = null;
+    await goToRedirect();
+  });
+}
+
+function resendCode() {
+  return runCodeStep(async () => {
+    const challenge = await auth.login(form.email, form.password);
+    challengeId.value = challenge.challengeId;
+    codeNotice.value = 'Enviamos um novo código.';
+  });
+}
+
+function cancelCode() {
+  challengeId.value = null;
+  // Se o código ainda está sendo conferido, a resposta que chegar depois não abre sessão.
+  auth.clearSession();
 }
 </script>
 
@@ -135,6 +185,17 @@ async function handleSubmit() {
       </div>
       </div>
     </div>
+
+    <LoginCodeModal
+      :open="challengeId !== null"
+      :email="form.email"
+      :busy="codeBusy"
+      :error="codeError"
+      :notice="codeNotice"
+      @confirm="confirmCode"
+      @resend="resendCode"
+      @cancel="cancelCode"
+    />
   </div>
 </template>
 
@@ -146,9 +207,10 @@ async function handleSubmit() {
  * --color-background/--color-surface escurecem, colapsando o contraste entre
  * os dois painéis e deixando os inputs ilegíveis. Fixamos aqui os mesmos
  * tokens no valor de tema claro (copiados de tokens.css) pra esta página
- * sempre renderizar como desenhada, sem inventar cor fora dos tokens.
+ * sempre renderizar como desenhada, sem inventar cor fora dos tokens. É global
+ * porque o modal do código, desenhado no <body>, usa a mesma classe.
  */
-.login-light {
+:global(.login-light) {
   --color-primary-300: #74a599;
   --color-primary-600: #1f5548;
   --color-primary-700: #17423a;

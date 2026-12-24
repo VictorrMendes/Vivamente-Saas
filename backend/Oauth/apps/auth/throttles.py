@@ -16,3 +16,9 @@ class IpRateThrottle(RefreshRateThrottle):
     O AnonRateThrottle do DRF não conta requisição autenticada."""
 
     scope = "anon"
+
+
+class LoginCodeRateThrottle(RefreshRateThrottle):
+    """Tentativas de código por IP, separadas das de senha: errar um código não bloqueia o login."""
+
+    scope = "login_code"

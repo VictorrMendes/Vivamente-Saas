@@ -12,6 +12,16 @@ class LoginSerializer(serializers.Serializer):
     password = serializers.CharField(max_length=128, write_only=True)
 
 
+class LoginChallengeSerializer(serializers.Serializer):
+    challengeId = serializers.UUIDField()
+    expiresIn = serializers.IntegerField()
+
+
+class LoginVerifySerializer(serializers.Serializer):
+    challengeId = serializers.UUIDField()
+    code = serializers.RegexField(r"^\d{6}\Z")
+
+
 class LogoutSerializer(serializers.Serializer):
     allDevices = serializers.BooleanField(required=False, default=False)
 

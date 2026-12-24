@@ -54,9 +54,8 @@
               "script": {
                 "exec": [
                   "const body = pm.response.json();",
-                  "if (body.data && body.data.idToken) {",
-                  "    pm.collectionVariables.set('idToken', body.data.idToken);",
-                  "    pm.collectionVariables.set('refreshToken', body.data.refreshToken);",
+                  "if (body.data && body.data.challengeId) {",
+                  "    pm.collectionVariables.set('challengeId', body.data.challengeId);",
                   "}"
                 ]
               }
@@ -69,6 +68,31 @@
             "body": {
               "mode": "raw",
               "raw": "{\n  \"email\": \"admin@vivamenteterapias.com.br\",\n  \"password\": \"changeme\"\n}"
+            }
+          }
+        },
+        {
+          "name": "POST /oauth/v1/login/verify",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const body = pm.response.json();",
+                  "if (body.data && body.data.idToken) {",
+                  "    pm.collectionVariables.set('idToken', body.data.idToken);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/oauth/v1/login/verify",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"challengeId\": \"{{challengeId}}\",\n  \"code\": \"000000\"\n}"
             }
           }
         },

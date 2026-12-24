@@ -53,10 +53,13 @@ class SessionLimitTests(TestCase):
 
     @override_settings(REFRESH_COOKIE_MAX_AGE=86400)
     @patch("apps.auth.services.refresh_id_token")
-    @patch("apps.auth.services.login_with_password")
-    def test_login_and_refresh_set_persistent_secure_cookie(self, login, refresh):
-        login.return_value = refresh.return_value = self.tokens
-        responses = [self.client.post("/oauth/v1/login", {"email": "limits@example.com", "password": "test-only"}, format="json"),
+    @patch("apps.auth.services.sign_in_after_second_factor")
+    @patch("apps.auth.services.verify_login_challenge")
+    def test_login_and_refresh_set_persistent_secure_cookie(self, verify_code, sign_in, refresh):
+        verify_code.return_value = self.user
+        sign_in.return_value = refresh.return_value = self.tokens
+        body = {"challengeId": "7d9a3a0e-2f0b-4a53-9d0e-6b8f6f3c1a11", "code": "123456"}
+        responses = [self.client.post("/oauth/v1/login/verify", body, format="json"),
                      self.client.post("/oauth/v1/refresh", {}, format="json")]
         for response in responses:
             self.assertEqual(response.status_code, 200)

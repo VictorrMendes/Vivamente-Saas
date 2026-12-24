@@ -2,6 +2,7 @@
 from drf_spectacular.utils import extend_schema
 from rest_framework import exceptions
 from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -10,13 +11,15 @@ from apps.auth import services
 from apps.auth.authentication import LogoutTokenAuthentication, RefreshCookieAuthentication
 from apps.auth.models import OauthUser
 from apps.auth.serializers import (
+    LoginChallengeSerializer,
     LoginResponseSerializer,
     LoginSerializer,
+    LoginVerifySerializer,
     LogoutSerializer,
     RefreshResponseSerializer,
     UserSerializer,
 )
-from apps.auth.throttles import IpRateThrottle, RefreshRateThrottle
+from apps.auth.throttles import IpRateThrottle, LoginCodeRateThrottle, RefreshRateThrottle
 from apps.sessions.models import OauthSession
 from core.responses import success_envelope
 from core.schema import LoggedOutSerializer, RevokedSerializer, envelope_of
@@ -29,12 +32,14 @@ def _client_ip(request):
 
 
 class LoginView(APIView):
+    """Primeira etapa: confere a senha e envia o código. Não abre sessão."""
+
     permission_classes = [AllowAny]
     throttle_classes = [IpRateThrottle]
 
     @extend_schema(
         request=LoginSerializer,
-        responses={200: envelope_of(LoginResponseSerializer)},
+        responses={200: envelope_of(LoginChallengeSerializer)},
     )
     def post(self, request):
         serializer = LoginSerializer(data=request.data)
@@ -57,6 +62,35 @@ class LoginView(APIView):
 
         if not user.active:
             raise exceptions.AuthenticationFailed("Conta desativada.")
+
+        challenge = services.start_login_challenge(user, ip_address=ip)
+        return Response(
+            success_envelope(
+                {"challengeId": str(challenge.token), "expiresIn": int(services.LOGIN_CODE_TTL.total_seconds())}
+            )
+        )
+
+
+class LoginVerifyView(APIView):
+    """Segunda etapa: com o código certo, abre a sessão."""
+
+    permission_classes = [AllowAny]
+    throttle_classes = [LoginCodeRateThrottle]
+
+    @extend_schema(
+        request=LoginVerifySerializer,
+        responses={200: envelope_of(LoginResponseSerializer)},
+    )
+    def post(self, request: Request) -> Response:
+        serializer = LoginVerifySerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        ip = _client_ip(request)
+
+        user = services.verify_login_challenge(
+            serializer.validated_data["challengeId"], serializer.validated_data["code"], ip_address=ip
+        )
+        with record_if_external_service_fails(user, "login_session_failed"):
+            tokens = services.sign_in_after_second_factor(user.firebase_uid)
 
         OauthSession.objects.create(
             user=user, user_agent=request.META.get("HTTP_USER_AGENT", ""), ip_address=ip

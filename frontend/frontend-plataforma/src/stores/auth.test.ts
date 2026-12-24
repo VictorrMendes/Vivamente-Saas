@@ -12,29 +12,36 @@ describe('authStore — envelope do Oauth', () => {
     vi.unstubAllGlobals();
   });
 
-  it('desembrulha { data: {...} } no login', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockResolvedValue(
-        new Response(
-          JSON.stringify({
-            data: {
-              idToken: 'tok',
-              expiresIn: 3600,
-              user: { id: '1', email: 'admin@vivamente.dev', role: 'ADMIN' },
-            },
-          }),
-          { status: 200 },
-        ),
-      ),
-    );
-
+  it('a senha não abre sessão; o código abre', async () => {
+    vi.stubGlobal('fetch', vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: { challengeId: 'desafio-1', expiresIn: 600 } })))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: {
+        idToken: 'tok', expiresIn: 3600, user: { id: '1', email: 'admin@vivamente.dev', role: 'ADMIN' },
+      } }))));
     const auth = useAuthStore();
-    await auth.login('admin@vivamente.dev', 'senha123');
+
+    const { challengeId } = await auth.login('admin@vivamente.dev', 'senha123');
+    expect(auth.isAuthenticated).toBe(false);
+    await auth.verifyLoginCode(challengeId, '123456');
 
     expect(auth.idToken).toBe('tok');
     expect(auth.user?.email).toBe('admin@vivamente.dev');
     expect(auth.isAuthenticated).toBe(true);
+  });
+
+  it('não entra se a sessão for encerrada enquanto o código é conferido', async () => {
+    let resolve!: (response: Response) => void;
+    vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>((done) => { resolve = done; })));
+    const auth = useAuthStore();
+
+    const verifying = auth.verifyLoginCode('desafio-1', '123456');
+    auth.clearSession();
+    resolve(new Response(JSON.stringify({ data: {
+      idToken: 'late', expiresIn: 3600, user: { id: '1', email: 'a@a.com', role: 'ADMIN' },
+    } })));
+
+    await expect(verifying).rejects.toThrow('Sessão encerrada');
+    expect(auth.isAuthenticated).toBe(false);
   });
 
   it('no refresh, atualiza só idToken e preserva user (contrato real do Back só devolve idToken+expiresIn; refreshToken vive num cookie httpOnly, nunca em memória JS)', async () => {
@@ -61,9 +68,7 @@ describe('authStore — envelope do Oauth', () => {
       'fetch',
       vi.fn().mockImplementation((_url: string, init: RequestInit) => {
         sentBody = JSON.parse(init.body as string);
-        return Promise.resolve(new Response(JSON.stringify({
-          data: { idToken: 'tok', expiresIn: 3600, user: { id: '1', email: 'a@a.com', role: 'ADMIN' } },
-        }), { status: 200 }));
+        return Promise.resolve(new Response(JSON.stringify({ data: { challengeId: 'desafio-1', expiresIn: 600 } })));
       }),
     );
 
@@ -73,20 +78,22 @@ describe('authStore — envelope do Oauth', () => {
     expect(sentBody).toEqual({ email: 'a@a.com', password: 'minhasenha' });
   });
 
-  it('login e refresh mandam credentials: include, pro cookie httpOnly do refresh token ser aceito/enviado', async () => {
+  it('a conferência do código e o refresh mandam credentials: include, pro cookie httpOnly do refresh token ser aceito/enviado', async () => {
     // mockImplementation (não mockResolvedValue): cada Response só pode ter
     // o corpo lido uma vez - login() e refresh() cada um faz sua própria
     // chamada, precisam de instâncias de Response separadas.
     const fetchMock = vi.fn().mockImplementation(() => Promise.resolve(new Response(JSON.stringify({
-      data: { idToken: 'tok', expiresIn: 3600, user: { id: '1', email: 'a@a.com', role: 'ADMIN' } },
+      data: { challengeId: 'desafio-1', idToken: 'tok', expiresIn: 3600, user: { id: '1', email: 'a@a.com', role: 'ADMIN' } },
     }), { status: 200 })));
     vi.stubGlobal('fetch', fetchMock);
     const auth = useAuthStore();
 
     await auth.login('a@a.com', 'minhasenha');
+    await auth.verifyLoginCode('desafio-1', '123456');
     await auth.refresh();
 
-    for (const call of fetchMock.mock.calls) {
+    // A etapa da senha (primeira chamada) não emite cookie.
+    for (const call of fetchMock.mock.calls.slice(1)) {
       expect((call[1] as RequestInit).credentials).toBe('include');
     }
   });

@@ -21,6 +21,18 @@ python manage.py sync_identity_outbox
 Em operação, esse reprocessamento precisa de execução periódica e acompanhamento
 de eventos que falharam. O comando não cria um worker permanente.
 
+## Login em duas etapas
+
+1. `POST /oauth/v1/login` `{email, password}` confere a senha, envia um código de 6 dígitos ao e-mail
+   da conta (Resend) e devolve `{challengeId, expiresIn}`. Ainda não há token nem cookie.
+2. `POST /oauth/v1/login/verify` `{challengeId, code}` devolve `{idToken, expiresIn, user}` e o cookie
+   de refresh. A sessão nasce de um custom token com a marca `vm_2fa` (ADR 0003).
+
+O código vale 10 minutos, aceita 5 tentativas e é de uso único; pedir outro (repetindo o login) anula o
+anterior. Limites: 5 códigos por conta a cada 10 minutos e 10 tentativas por minuto por IP. A conta do
+serviço do Firebase precisa poder assinar custom tokens (chave em `FIREBASE_CREDENTIALS_PATH`), e sem
+o Resend ninguém entra.
+
 ## Administração de contas
 
 Feita pela tela **Usuários** da Plataforma, só para `ADMIN` (ADR 0002); o Oauth

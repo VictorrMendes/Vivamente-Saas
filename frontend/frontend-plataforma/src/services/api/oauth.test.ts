@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { mapOAuthSession, mapOAuthRefresh, requestOAuthLogin, requestOAuthRefresh } from './oauth';
+import { mapOAuthSession, mapOAuthRefresh, requestOAuthLogin, requestOAuthLoginVerify, requestOAuthRefresh } from './oauth';
 
 const sessionDto = {
   idToken: 'test-token', expiresIn: 3600,
@@ -59,15 +59,35 @@ describe('mapper OAuth — refresh', () => {
 describe('requestOAuthLogin / requestOAuthRefresh — cookie httpOnly', () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  it('login manda credentials: include', async () => {
+  it('a senha devolve só o desafio do código', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      data: { challengeId: 'desafio-1', expiresIn: 600 },
+    }))));
+
+    await expect(requestOAuthLogin({ email: 'a@a.com', senha: 'x' })).resolves.toEqual({ challengeId: 'desafio-1' });
+  });
+
+  it('recusa resposta de login sem desafio', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({ data: {} }))));
+
+    await expect(requestOAuthLogin({ email: 'a@a.com', senha: 'x' })).rejects.toThrow('Resposta de autenticação inválida');
+  });
+
+  it('a conferência do código manda credentials: include, para o cookie de refresh ser aceito', async () => {
     const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({
       data: { idToken: 'tok', expiresIn: 3600, user: { id: '1', email: 'a@a.com', role: 'ADMIN' } },
     })));
     vi.stubGlobal('fetch', fetchMock);
 
-    await requestOAuthLogin({ email: 'a@a.com', senha: 'x' });
+    await requestOAuthLoginVerify({ challengeId: 'desafio-1', code: '123456' });
 
     expect(fetchMock.mock.calls[0]![1].credentials).toBe('include');
+  });
+
+  it('explica quando há tentativas demais', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('{}', { status: 429 })));
+
+    await expect(requestOAuthLoginVerify({ challengeId: 'd', code: '123456' })).rejects.toThrow('Muitas tentativas');
   });
 
   it('refresh manda credentials: include e nenhum corpo (o cookie vai sozinho)', async () => {

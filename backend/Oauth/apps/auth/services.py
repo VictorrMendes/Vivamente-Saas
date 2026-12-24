@@ -23,6 +23,7 @@ from core.firebase import get_firebase_app
 IDENTITY_TOOLKIT_SIGN_IN_URL = (
     "https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword"
 )
+SIGN_IN_WITH_CUSTOM_TOKEN_URL = "https://identitytoolkit.googleapis.com/v1/accounts:signInWithCustomToken"
 SECURE_TOKEN_URL = "https://securetoken.googleapis.com/v1/token"
 ACCOUNTS_UPDATE_URL = "https://identitytoolkit.googleapis.com/v1/accounts:update"
 ACCOUNTS_RESET_PASSWORD_URL = (
@@ -34,6 +35,8 @@ LOGIN_CODE_TTL = timedelta(minutes=10)
 LOGIN_CODE_MAX_ATTEMPTS = 5
 LOGIN_CODE_MAX_SENT = 5  # por conta, dentro de LOGIN_CODE_TTL
 INVALID_LOGIN_CODE = "Código inválido ou expirado."
+# Marca no ID token de quem passou pela segunda etapa; sobrevive à renovação da sessão (ADR 0003).
+SECOND_FACTOR_CLAIM = "vm_2fa"
 
 
 class FirebaseAuthError(ExternalServiceError):
@@ -99,6 +102,24 @@ def login_with_password(email, password):
         "refreshToken": payload["refreshToken"],
         "expiresIn": int(payload["expiresIn"]),
         "firebase_uid": payload["localId"],
+    }
+
+
+@_firebase_admin_call
+def _create_second_factor_token(firebase_uid: str) -> str:
+    return firebase_auth.create_custom_token(firebase_uid, {SECOND_FACTOR_CLAIM: True}).decode()
+
+
+def sign_in_after_second_factor(firebase_uid: str) -> dict[str, str | int]:
+    """Abre a sessão no Firebase por custom token: os tokens da conferência da senha não têm a marca."""
+    payload = _identity_toolkit(
+        SIGN_IN_WITH_CUSTOM_TOKEN_URL, "Não foi possível abrir a sessão.",
+        json={"token": _create_second_factor_token(firebase_uid), "returnSecureToken": True},
+    )
+    return {
+        "idToken": payload["idToken"],
+        "refreshToken": payload["refreshToken"],
+        "expiresIn": int(payload["expiresIn"]),
     }
 
 
