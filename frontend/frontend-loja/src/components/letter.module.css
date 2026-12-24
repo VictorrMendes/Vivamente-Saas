@@ -2,7 +2,8 @@
 .desk { position: relative; overflow: hidden; padding-block: clamp(28px, 4vw, 56px) 72px; }
 .grid { display: grid; grid-template-columns: minmax(0, 320px) minmax(0, 640px); justify-content: center; align-items: start; gap: clamp(28px, 5vw, 80px); }
 .side { display: grid; justify-items: center; gap: 28px; }
-.side > :global(.nota) { margin-top: 0; }
+/* o contorno de foco precisa ser escuro sobre o amarelo */
+.side > :global(.nota) { --color-primary-600: #1f5548; margin-top: 0; }
 .side > :global(.nota) h2 { margin-bottom: 8px; font-family: var(--font-newsreader), Georgia, serif; font-size: var(--text-h5); line-height: 1.25; }
 .side > :global(.nota) a { display: inline-flex; align-items: center; min-height: 44px; color: #2a2113; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
 .column { position: relative; display: grid; gap: 24px; }

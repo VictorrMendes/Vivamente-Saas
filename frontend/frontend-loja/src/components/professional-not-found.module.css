@@ -1,0 +1,7 @@
+.desk { padding-block: clamp(40px, 7vw, 88px); }
+.content { display: grid; justify-items: center; gap: 16px; text-align: center; }
+.content h1 { margin-top: 16px; font-family: var(--font-newsreader), Georgia, serif; font-size: var(--text-h1); font-weight: 400; line-height: 1.15; text-wrap: balance; }
+.content p { color: var(--color-text-muted); line-height: 1.8; }
+.returned { position: relative; width: min(100%, 330px); text-align: left; }
+.mark { position: absolute; top: 30px; left: 16px; padding: 2px 10px; border: 3px solid #9b2c1f; border-radius: 6px; color: #9b2c1f; font: 600 var(--text-h5) var(--font-newsreader), Georgia, serif; letter-spacing: .06em; text-transform: uppercase; rotate: -12deg; }
+.actions { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 12px 24px; margin-top: 12px; }
