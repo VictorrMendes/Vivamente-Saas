@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { flushPromises, mount } from '@vue/test-utils';
+import { DOMWrapper, enableAutoUnmount, flushPromises, mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import MinhaPaginaPage from './MinhaPaginaPage.vue';
 import { router } from '@/router';
@@ -23,62 +23,86 @@ async function renderPage(overrides: Record<string, unknown> = {}) {
   }));
   setActivePinia(createPinia());
   mockLogin('THERAPIST');
-  const wrapper = mount(MinhaPaginaPage, { global: { plugins: [router] } });
+  const wrapper = mount(MinhaPaginaPage, { attachTo: document.body, global: { plugins: [router] } });
   await flushPromises();
   return { wrapper, patches };
 }
 
 type Wrapper = Awaited<ReturnType<typeof renderPage>>['wrapper'];
-const radios = (wrapper: Wrapper) => wrapper.findAll('input[type="radio"][name="avatar"]');
-const radio = (wrapper: Wrapper, start: string) =>
-  wrapper.findAll('label').find((l) => l.text().startsWith(start))!.get('input');
-const checked = (wrapper: Wrapper, start: string) => (radio(wrapper, start).element as HTMLInputElement).checked;
+const body = () => new DOMWrapper(document.body);
+const dialog = () => body().find('[role="dialog"]');
+const options = () => dialog().findAll('button[aria-pressed]');
+const option = (start: string) => options().find((b) => b.text().startsWith(start))!;
+const chosen = () => options().filter((b) => b.attributes('aria-pressed') === 'true').map((b) => b.text());
+async function openPicker(wrapper: Wrapper) {
+  await wrapper.findAll('button').find((b) => b.text() === 'Escolher avatar')!.trigger('click');
+  await flushPromises();
+}
+const current = (wrapper: Wrapper) => wrapper.get('svg[data-current-avatar]').attributes('aria-label');
 const drawing = (wrapper: Wrapper) => wrapper.find('svg[data-preview-drawing]');
 async function save(wrapper: Wrapper) {
   await wrapper.get('form').trigger('submit');
   await flushPromises();
 }
 
+enableAutoUnmount(afterEach);
 afterEach(() => vi.unstubAllGlobals());
 
-describe('Minha Página: desenho', () => {
-  it('oferece os doze desenhos prontos e a opção de ficar sem', async () => {
+describe('Minha Página: avatar', () => {
+  it('mostra o atual e o botão; as opções só aparecem no modal', async () => {
     const { wrapper } = await renderPage({ avatar: null });
 
-    expect(radios(wrapper)).toHaveLength(13);
-    expect(checked(wrapper, 'Sem desenho')).toBe(true);
-    expect(wrapper.text()).not.toContain('Montar desenho');
+    expect(current(wrapper)).toContain('Sem avatar');
+    expect(dialog().exists()).toBe(false);
+    expect(wrapper.find('button[aria-pressed]').exists()).toBe(false);
+
+    await openPicker(wrapper);
+    expect(options()).toHaveLength(13);
+    expect(chosen()).toEqual(['Sem avatar (poltrona vazia)']);
   });
 
-  it('salva o número do desenho escolhido', async () => {
+  it('escolher no modal fecha, atualiza a miniatura e salva o número', async () => {
     const { wrapper, patches } = await renderPage({ avatar: null });
 
-    await radio(wrapper, 'Pele média, coque grisalho').setValue();
+    await openPicker(wrapper);
+    await option('Pele média, coque grisalho').trigger('click');
+    await flushPromises();
+
+    expect(dialog().exists()).toBe(false);
+    expect(current(wrapper)).toContain('coque grisalho');
     expect(drawing(wrapper).exists()).toBe(true);
     await save(wrapper);
     expect(patches[0]?.avatar).toBe(3);
   });
 
-  it('abre com o desenho que já estava salvo', async () => {
+  it('abre com o avatar que já estava salvo e fechar sem escolher não muda nada', async () => {
     const { wrapper, patches } = await renderPage({ avatar: DRAWING });
 
-    expect(checked(wrapper, 'Pele escura, cabelo cacheado')).toBe(true);
+    await openPicker(wrapper);
+    expect(chosen()).toEqual([expect.stringContaining('cabelo cacheado')]);
+    await dialog().get('[aria-label="Fechar"]').trigger('click');
+    await flushPromises();
+
+    expect(dialog().exists()).toBe(false);
     await save(wrapper);
     expect(patches[0]?.avatar).toBe(DRAWING);
   });
 
-  it('deixa voltar a ficar sem desenho', async () => {
+  it('deixa voltar a ficar sem avatar', async () => {
     const { wrapper, patches } = await renderPage({ avatar: DRAWING });
 
-    await radio(wrapper, 'Sem desenho').setValue();
+    await openPicker(wrapper);
+    await option('Sem avatar').trigger('click');
+    await flushPromises();
+
     expect(drawing(wrapper).exists()).toBe(false);
     await save(wrapper);
     expect(patches[0]?.avatar).toBeNull();
   });
 
-  it('avisa que a foto vale mais que o desenho', async () => {
+  it('avisa que a foto vale mais que o avatar', async () => {
     const { wrapper } = await renderPage({ avatar: DRAWING, photo_url: 'https://exemplo.invalid/ana.jpg' });
 
-    expect(wrapper.text()).toContain('sua foto aparece no lugar do desenho');
+    expect(wrapper.text()).toContain('sua foto aparece no lugar do avatar');
   });
 });
