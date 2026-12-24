@@ -1,3 +1,5 @@
+import type { Avatar } from "@vivamente/design/avatar";
+
 /**
  * Contrato confirmado por leitura direta do código do Back (serializers/views/tests
  * em backend/back), não pela documentação. Divergências relevantes:
@@ -39,6 +41,8 @@ export interface PublicProfessional {
   full_name: string;
   bio: string;
   photo_url: string;
+  /** Desenho escolhido pelo terapeuta, para quando não há foto. */
+  avatar: Avatar | null;
   registration: string;
   specialties: Specialty[];
   services: PublicService[];
@@ -50,6 +54,7 @@ export interface PublicProfessionalCatalogItem {
   full_name: string;
   bio: string;
   photo_url: string;
+  avatar: Avatar | null;
   registration: string;
   specialties: Specialty[];
 }

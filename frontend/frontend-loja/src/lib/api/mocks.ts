@@ -25,6 +25,7 @@ export function mockProfessional(slug: string): PublicProfessional {
     full_name: "Ana Exemplo (dado fictício)",
     bio: "Texto de exemplo para visualizar a Loja em desenvolvimento — não é conteúdo real de nenhuma profissional.",
     photo_url: "",
+    avatar: null,
     registration: "Registro de exemplo — dado fictício",
     specialties: [
       { id: 1, name: "Ansiedade" },
@@ -77,6 +78,7 @@ export function mockProfessionalCatalog(): PaginatedEnvelope<PublicProfessionalC
     full_name: `Ana Exemplo ${n} (dado fictício)`,
     bio: "Texto de exemplo para visualizar o catálogo em desenvolvimento — não é conteúdo real de nenhuma profissional.",
     photo_url: "",
+    avatar: null,
     registration: "Registro de exemplo — dado fictício",
     specialties: [{ id: 1, name: "Ansiedade" }],
   }));

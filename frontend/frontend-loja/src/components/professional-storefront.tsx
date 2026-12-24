@@ -25,7 +25,7 @@ export function ProfessionalStorefront({ professional }: { professional: PublicP
       <section className={`mesa ${styles.top}`} aria-labelledby="profile-heading">
         <div className={`landing-container ${styles.topGrid}`}>
           <div className={styles.portrait}>
-            <ProfessionalPortrait name={professional.full_name} photoUrl={professional.photo_url} />
+            <ProfessionalPortrait name={professional.full_name} photoUrl={professional.photo_url} avatar={professional.avatar} />
           </div>
           <div className={styles.info} data-reveal>
             <h1 id="profile-heading">{professional.full_name}</h1>

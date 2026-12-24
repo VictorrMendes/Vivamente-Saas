@@ -8,7 +8,7 @@ vi.mock("@/lib/format", () => import("../lib/format"));
 
 const professional: PublicProfessional = {
   slug: "ana-teste", full_name: "Ana Teste", registration: "Registro de teste",
-  photo_url: "", bio: "Apresentação cadastrada.", specialties: [{ id: 1, name: "Especialidade de teste" }],
+  photo_url: "", avatar: null, bio: "Apresentação cadastrada.", specialties: [{ id: 1, name: "Especialidade de teste" }],
   services: [{ id: 1, name: "Atendimento de teste", description: "Descrição cadastrada.", duration_minutes: 50, price: null, modality: "ONLINE" }],
 };
 

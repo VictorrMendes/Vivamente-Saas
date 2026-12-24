@@ -130,7 +130,7 @@ main :where(input, select, textarea) { min-width: 0; max-width: 100%; }
 .specialty-list { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 24px; }
 .specialty-list li { border: 1px solid var(--color-border-strong); border-radius: var(--radius-pill); padding: 6px 12px; color: var(--color-primary-700); font-size: var(--text-caption); }
 .professional-portrait { aspect-ratio: 4 / 5; position: relative; overflow: hidden; border-radius: 190px 190px var(--radius-lg) var(--radius-lg); background: var(--color-surface-sunken); }
-.professional-portrait > img { width: 100%; height: 100%; object-fit: cover; }
+.professional-portrait > img, .professional-portrait > svg { display: block; width: 100%; height: 100%; object-fit: cover; }
 /* sem foto: a poltrona a espera, com as iniciais */
 .portrait-placeholder { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4%; padding-top: 4%; background: #e4e0d3; color: #16211d; }
 .portrait-placeholder > span { display: grid; place-items: center; width: clamp(56px, 24%, 92px); aspect-ratio: 1; border-radius: 50%; background: #fbf6ea; font-family: var(--font-newsreader), Georgia, serif; font-size: var(--text-h4); }

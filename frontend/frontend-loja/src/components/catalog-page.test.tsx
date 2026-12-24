@@ -33,6 +33,13 @@ describe("lista de terapeutas", () => {
     expect(screen.getByRole("img", { name: "Perfil de Bia Souza" }).textContent).toBe("BS");
   });
 
+  it("mostra o desenho que o terapeuta escolheu", async () => {
+    load.mockResolvedValue(catalog([{ ...item, slug: "ana-teste", full_name: "Ana Teste", photo_url: "", avatar: { hair: 0, skin: 0, hair_color: 0, outfit: 0, chair: 0 } }]));
+    await open();
+
+    expect(screen.getByRole("img", { name: "Ilustração de Ana Teste na poltrona, com um caderno" })).toBeTruthy();
+  });
+
   it("oferece uma indicação quando a busca não encontra ninguém", async () => {
     load.mockResolvedValue(catalog([]));
     await open({ q: "zzz" });

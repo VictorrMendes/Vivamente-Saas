@@ -49,7 +49,7 @@ export default async function AgendarPage({ params }: Props) {
       side={
         <>
           <Envelope
-            stamp={<ProfessionalPortrait name={professional.full_name} photoUrl={professional.photo_url} />}
+            stamp={<ProfessionalPortrait name={professional.full_name} photoUrl={professional.photo_url} avatar={professional.avatar} />}
             name={professional.full_name}
             line={professional.registration}
           />

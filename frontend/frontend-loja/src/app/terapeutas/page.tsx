@@ -75,7 +75,7 @@ export default async function TherapistsCatalogPage({ searchParams }: Props) {
             {result.catalog.data.map((professional) => (
               <li key={professional.slug} data-reveal>
                 <Link href={`/${professional.slug}`} className="papel catalog-card">
-                  <div className="catalog-card-portrait"><ProfessionalPortrait name={professional.full_name} photoUrl={professional.photo_url} /></div>
+                  <div className="catalog-card-portrait"><ProfessionalPortrait name={professional.full_name} photoUrl={professional.photo_url} avatar={professional.avatar} /></div>
                   <h2>{professional.full_name}</h2>
                   {professional.registration && <p className="catalog-card-registration">{professional.registration}</p>}
                   {professional.specialties.length > 0 && (
