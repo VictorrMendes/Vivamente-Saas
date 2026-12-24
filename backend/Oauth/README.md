@@ -21,6 +21,13 @@ python manage.py sync_identity_outbox
 Em operação, esse reprocessamento precisa de execução periódica e acompanhamento
 de eventos que falharam. O comando não cria um worker permanente.
 
+## Administração de contas
+
+Feita pela tela **Usuários** da Plataforma, só para `ADMIN` (ADR 0002); o Oauth
+não tem `/admin`. Ninguém desativa, rebaixa ou exclui a própria conta, e quem
+altera a de outra pessoa precisa ser administrador ativo: a API responde 403, e
+sempre sobra ao menos um administrador.
+
 ## Desenvolvimento e testes
 
 `POST /oauth/v1/logout` limpa o cookie de refresh deste navegador mesmo com

@@ -5,6 +5,7 @@ from django.conf import settings
 from django.db import transaction
 from firebase_admin import auth as firebase_auth
 from firebase_admin.auth import CertificateFetchError, EmailAlreadyExistsError
+from rest_framework.exceptions import PermissionDenied
 
 from apps.auth import back_sync
 from apps.auth.models import IdentitySyncOutbox, OauthUser
@@ -162,3 +163,17 @@ def set_user_disabled(firebase_uid, disabled):
 @_firebase_admin_call
 def set_user_role(firebase_uid, role):
     firebase_auth.set_custom_user_claims(firebase_uid, {"role": role})
+
+
+def ensure_admin_remains(actor: OauthUser, target: OauthUser) -> None:
+    """Recusa desativar, rebaixar ou excluir o que deixaria o sistema sem administrador.
+
+    Chamar dentro de transaction.atomic(), antes de mexer no Firebase. Ninguém altera a própria
+    conta, e quem altera a de outro precisa continuar administrador ativo depois da trava: logo,
+    sempre sobra pelo menos um."""
+    if actor.pk == target.pk:
+        raise PermissionDenied("Você não pode desativar, rebaixar ou excluir a própria conta.")
+    # ponytail: a trava dura as chamadas ao Firebase; ação rara, só de administrador.
+    admins = OauthUser.objects.select_for_update().filter(role="ADMIN", active=True).order_by("pk")
+    if actor.pk not in [admin.pk for admin in admins]:
+        raise PermissionDenied("Sua conta não é mais a de um administrador ativo.")

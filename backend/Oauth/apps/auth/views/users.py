@@ -3,6 +3,7 @@ from django.db import transaction
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import extend_schema, inline_serializer
 from rest_framework import generics, serializers, status
+from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.throttling import UserRateThrottle
 from rest_framework.views import APIView
@@ -66,18 +67,19 @@ class UserDetailView(APIView):
         request=UserActiveUpdateSerializer,
         responses={200: envelope_of(UserSerializer)},
     )
-    def patch(self, request, user_id):
+    def patch(self, request: Request, user_id: str) -> Response:
         user = get_object_or_404(OauthUser, firebase_uid=user_id)
         serializer = UserActiveUpdateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         active = serializer.validated_data["active"]
 
-        with record_if_external_service_fails(user, "user_active_change_failed", active=active):
+        # A auditoria de falha fica fora da transação, senão o rollback a apagaria.
+        with record_if_external_service_fails(user, "user_active_change_failed", active=active), transaction.atomic():
+            if not active:
+                services.ensure_admin_remains(request.user, user)
             services.set_user_disabled(user.firebase_uid, disabled=not active)
             if not active:
                 services.revoke_refresh_tokens(user.firebase_uid)
-
-        with transaction.atomic():
             user.active = active
             user.save(update_fields=["active"])
             back_sync.enqueue_identity_event(user, IdentitySyncOutbox.PUT)
@@ -86,14 +88,13 @@ class UserDetailView(APIView):
         return Response(success_envelope(UserSerializer(user).data))
 
     @extend_schema(responses={204: None})
-    def delete(self, request, user_id):
+    def delete(self, request: Request, user_id: str) -> Response:
         user = get_object_or_404(OauthUser, firebase_uid=user_id)
 
-        with record_if_external_service_fails(user, "user_delete_failed"):
+        with record_if_external_service_fails(user, "user_delete_failed"), transaction.atomic():
+            services.ensure_admin_remains(request.user, user)
             services.delete_user(user.firebase_uid)
-
-        record("user_deleted", user=user, email=user.email, firebase_uid=user.firebase_uid)
-        with transaction.atomic():
+            record("user_deleted", user=user, email=user.email, firebase_uid=user.firebase_uid)
             back_sync.enqueue_identity_event(user, IdentitySyncOutbox.DELETE, persist_version=False)
             user.delete()
 
@@ -119,17 +120,17 @@ class UserRoleUpdateView(APIView):
         request=RoleUpdateSerializer,
         responses={200: envelope_of(UserSerializer)},
     )
-    def patch(self, request, user_id):
+    def patch(self, request: Request, user_id: str) -> Response:
         serializer = RoleUpdateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         role = serializer.validated_data["role"]
 
         user = get_object_or_404(OauthUser, firebase_uid=user_id)
 
-        with record_if_external_service_fails(user, "role_change_failed"):
+        with record_if_external_service_fails(user, "role_change_failed"), transaction.atomic():
+            if role != "ADMIN":
+                services.ensure_admin_remains(request.user, user)
             services.set_user_role(user.firebase_uid, role)
-
-        with transaction.atomic():
             user.role = role
             user.save(update_fields=["role"])
             back_sync.enqueue_identity_event(user, IdentitySyncOutbox.PUT)
