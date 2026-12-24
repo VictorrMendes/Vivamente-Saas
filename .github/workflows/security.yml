@@ -20,7 +20,7 @@ jobs:
       matrix:
         app: [backend/back, backend/Oauth]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: actions/setup-python@v5
         with:
@@ -37,7 +37,7 @@ jobs:
       matrix:
         app: [frontend/frontend-loja, frontend/frontend-plataforma, steps]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: actions/setup-node@v4
         with:
