@@ -30,13 +30,18 @@ export const useAuthStore = defineStore('auth', {
     role: (state): UserRole | null => state.user?.role ?? null,
   },
   actions: {
-    /** Primeira etapa: senha. Não abre sessão; devolve o desafio do código enviado por e-mail. */
-    async login(email: string, senha: string, captchaToken = ''): Promise<LoginChallengeDto> {
+    /** Senha. Devolve o desafio do código enviado por e-mail, ou null se a sessão já abriu. */
+    async login(email: string, senha: string, captchaToken = ''): Promise<LoginChallengeDto | null> {
       if (!email.trim() || !senha) {
         throw new ApiError(400, 'Informe seu e-mail e sua senha.');
       }
       this.clearSession();
-      return requestOAuthLogin({ email: email.trim(), senha, captchaToken });
+      const version = this.sessionVersion;
+      const result = await requestOAuthLogin({ email: email.trim(), senha, captchaToken });
+      if ('challengeId' in result) return result;
+      if (version !== this.sessionVersion) throw new ApiError(401, 'Sessão encerrada.');
+      this.setSession(result);
+      return null;
     },
 
     async verifyLoginCode(challengeId: string, code: string): Promise<void> {

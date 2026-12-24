@@ -1,6 +1,6 @@
 from unittest.mock import patch
 
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from rest_framework.exceptions import AuthenticationFailed
 from rest_framework.test import APIRequestFactory
 
@@ -34,6 +34,7 @@ class FirebaseTokenAuthenticationTests(TestCase):
         self.assertEqual(user, self.user)
         self.assertEqual(claims["uid"], "uid_123")
 
+    @override_settings(LOGIN_SECOND_FACTOR=True)
     @patch("apps.auth.services.verify_id_token")
     def test_rejects_token_without_second_factor(self, mock_verify):
         request = self.factory.get("/oauth/v1/me", HTTP_AUTHORIZATION="Bearer password-only")

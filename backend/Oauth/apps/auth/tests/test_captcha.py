@@ -70,6 +70,7 @@ class LoginCaptchaTests(CaptchaTestCase):
         self.assertEqual(self.password_checks, 0)
         self.send.assert_not_called()
 
+    @override_settings(LOGIN_SECOND_FACTOR=True)
     def test_accepted_captcha_lets_the_password_step_run(self):
         response = self._login(token="solved")
 

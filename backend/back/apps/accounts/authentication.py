@@ -44,8 +44,8 @@ class FirebaseAuthentication(BaseAuthentication):
                 )
             except Exception as exc:
                 raise exceptions.AuthenticationFailed("Token inválido ou expirado") from exc
-            # Sem a marca, o token veio só da senha (ex.: direto do Firebase).
-            if claims.get(SECOND_FACTOR_CLAIM) is not True:
+            # Com a segunda etapa ligada: sem a marca, o token veio só da senha (ex.: direto do Firebase).
+            if settings.LOGIN_SECOND_FACTOR and claims.get(SECOND_FACTOR_CLAIM) is not True:
                 raise exceptions.AuthenticationFailed("Sessão sem a segunda etapa. Entre novamente.")
 
         # A role de negocio vem sempre do User local, nunca da claim do

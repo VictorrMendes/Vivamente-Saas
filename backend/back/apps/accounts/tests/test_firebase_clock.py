@@ -81,6 +81,7 @@ class FirebaseClockSkewTests(SimpleTestCase):
         with self.assertRaises(AuthenticationFailed):
             self.verify(self.token(iat_offset=-1))
 
+    @override_settings(LOGIN_SECOND_FACTOR=True)
     def test_rejects_signed_token_without_second_factor(self):
         with self.assertRaisesMessage(AuthenticationFailed, 'segunda etapa'):
             self.verify(self.token(second_factor=False))

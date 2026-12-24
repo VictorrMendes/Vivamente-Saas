@@ -133,3 +133,16 @@ describe('captcha em acesso estranho', () => {
     expect(captchaSiteKeyOf(error)).toBeNull();
   });
 });
+
+describe('requestOAuthLogin — segunda etapa desligada no Oauth', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('devolve a sessão e manda credentials: include, para o cookie de refresh ser aceito', async () => {
+    const session = { idToken: 'tok', expiresIn: 3600, user: { id: '1', email: 'a@a.com', role: 'ADMIN' } };
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ data: session })));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(requestOAuthLogin({ email: 'a@a.com', senha: 'x' })).resolves.toEqual(session);
+    expect(fetchMock.mock.calls[0]![1].credentials).toBe('include');
+  });
+});

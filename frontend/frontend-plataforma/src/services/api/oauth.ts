@@ -107,7 +107,7 @@ async function refusal(res: Response, message: string): Promise<ApiError> {
 
 export async function requestOAuthLogin(
   input: { email: string; senha: string; captchaToken?: string },
-): Promise<LoginChallengeDto> {
+): Promise<LoginChallengeDto | OAuthSessionDto> {
   const res = await fetch(`${import.meta.env.VITE_OAUTH_API_URL}/oauth/v1/login`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -118,9 +118,14 @@ export async function requestOAuthLogin(
       captchaToken: input.captchaToken || undefined,
     }),
     cache: 'no-store',
+    // Sem a segunda etapa, o cookie de refresh vem já nesta resposta.
+    credentials: 'include',
   });
   if (!res.ok) throw await refusal(res, authErrorMessage(res.status, 'login'));
-  return mapLoginChallenge(await res.json().catch(() => undefined));
+  const body: unknown = await res.json().catch(() => undefined);
+  // O Oauth decide: pede o código (desafio) ou já devolve a sessão.
+  const data = isRecord(body) ? body.data : undefined;
+  return isRecord(data) && 'challengeId' in data ? mapLoginChallenge(body) : mapOAuthSession(body);
 }
 
 export async function requestOAuthLoginVerify(input: { challengeId: string; code: string }): Promise<OAuthSessionDto> {

@@ -43,6 +43,10 @@ async function handleSubmit() {
   loading.value = true;
   try {
     const challenge = await attempt((captcha) => auth.login(form.email, form.password, captcha));
+    if (!challenge) {
+      await goToRedirect();
+      return;
+    }
     codeError.value = null;
     codeNotice.value = null;
     challengeId.value = challenge.challengeId;
@@ -80,6 +84,10 @@ function resendCode() {
   return runCodeStep(async () => {
     try {
       const challenge = await attempt((captcha) => auth.login(form.email, form.password, captcha));
+      if (!challenge) {
+        await goToRedirect();
+        return;
+      }
       challengeId.value = challenge.challengeId;
       codeNotice.value = 'Enviamos um novo código.';
     } catch (err) {

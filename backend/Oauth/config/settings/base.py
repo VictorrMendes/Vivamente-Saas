@@ -71,6 +71,8 @@ REFRESH_COOKIE_MAX_AGE = int(os.environ.get("REFRESH_COOKIE_MAX_AGE", str(14 * 2
 FIREBASE_WEB_API_KEY = os.environ.get("FIREBASE_WEB_API_KEY", "")
 
 RESEND_API_KEY = os.environ.get("RESEND_API_KEY", "")
+# Código por e-mail no login (ADR 0003). Desligado por enquanto; o Back precisa usar o mesmo valor.
+LOGIN_SECOND_FACTOR = os.environ.get("LOGIN_SECOND_FACTOR", "").lower() == "true"
 TURNSTILE_SITE_KEY = os.environ.get("TURNSTILE_SITE_KEY", "")
 TURNSTILE_SECRET_KEY = os.environ.get("TURNSTILE_SECRET_KEY", "")
 RESEND_FROM_EMAIL = os.environ.get(

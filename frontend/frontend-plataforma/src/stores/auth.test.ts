@@ -20,7 +20,7 @@ describe('authStore — envelope do Oauth', () => {
       } }))));
     const auth = useAuthStore();
 
-    const { challengeId } = await auth.login('admin@vivamente.dev', 'senha123');
+    const { challengeId } = (await auth.login('admin@vivamente.dev', 'senha123'))!;
     expect(auth.isAuthenticated).toBe(false);
     await auth.verifyLoginCode(challengeId, '123456');
 

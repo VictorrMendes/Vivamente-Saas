@@ -277,3 +277,20 @@ describe('LoginPage — sem atalho de contas de teste', () => {
     wrapper.unmount();
   });
 });
+
+describe('LoginPage — segunda etapa desligada no Oauth', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('entra direto com e-mail e senha, sem modal de código', async () => {
+    setActivePinia(createPinia());
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(session()));
+    const wrapper = await renderPage();
+
+    await submitPassword(wrapper);
+
+    expect(modal().exists()).toBe(false);
+    expect(useAuthStore().isAuthenticated).toBe(true);
+    expect(wrapper.vm.$router.currentRoute.value.path).toBe('/dashboard');
+    wrapper.unmount();
+  });
+});

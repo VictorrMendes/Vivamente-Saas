@@ -38,7 +38,7 @@ Se este documento e o Swagger divergirem em algum detalhe, **o Swagger está cer
 
 Todo endpoint autenticado espera `Authorization: Bearer <token>`, onde `<token>` é um **ID Token do Firebase** — o mesmo token que o serviço **Oauth** devolve no login. O Back valida esse token sozinho (não pergunta pro Oauth) e resolve o usuário local pelo `firebase_uid` da claim.
 
-O token precisa ter a claim `vm_2fa: true`, gravada pelo Oauth só depois do código enviado por e-mail (ADR 0003). Token obtido só com a senha, inclusive direto do Firebase, recebe `401`. O token de dev abaixo não precisa dela.
+Com `LOGIN_SECOND_FACTOR=true` (desligado por enquanto; mesmo valor do Oauth), o token precisa ter a claim `vm_2fa: true`, gravada pelo Oauth só depois do código enviado por e-mail (ADR 0003). Token obtido só com a senha, inclusive direto do Firebase, recebe `401`. O token de dev abaixo não precisa dela.
 
 **Ambiente local/dev sem o Oauth pronto:** existe um backdoor **somente quando `DEBUG=True`**:
 

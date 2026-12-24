@@ -2,7 +2,7 @@ import re
 from unittest.mock import patch
 
 from django.core.cache import cache
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
 
 from apps.audit.models import OauthAuditLog
@@ -81,6 +81,7 @@ class LoginViewTests(TestCase):
             firebase_uid="uid_123", email="ana@x.com", role="THERAPIST"
         )
 
+    @override_settings(LOGIN_SECOND_FACTOR=True)
     @patch("apps.auth.services.sign_in_after_second_factor")
     @patch("resend.Emails.send")
     @patch("apps.auth.services.login_with_password")

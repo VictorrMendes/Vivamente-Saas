@@ -2,7 +2,7 @@ import re
 from unittest.mock import MagicMock, patch
 
 from django.core.cache import cache
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
 
 from apps.audit.models import OauthAuditLog
@@ -26,6 +26,7 @@ def _google(url, **kwargs):
     return response
 
 
+@override_settings(LOGIN_SECOND_FACTOR=True)
 class TwoStepLoginTests(TestCase):
     def setUp(self):
         cache.clear()
@@ -116,3 +117,38 @@ class TwoStepLoginTests(TestCase):
                     for _ in range(11)]
 
         self.assertEqual(statuses, [401] * 10 + [429])
+
+
+@override_settings(LOGIN_SECOND_FACTOR=False)
+class LoginWithoutSecondFactorTests(TestCase):
+    def setUp(self):
+        cache.clear()
+        self.addCleanup(cache.clear)
+        self.client = APIClient()
+        self.user = OauthUser.objects.create(firebase_uid="uid-1", email="ana@x.com", role="THERAPIST")
+        for target, kwargs in (
+            ("resend.Emails.send", {}),
+            ("requests.post", {"side_effect": _google}),
+            ("apps.auth.services.get_firebase_app", {}),
+            ("apps.auth.captcha.captcha_required", {"return_value": False}),
+        ):
+            patcher = patch(target, **kwargs)
+            setattr(self, target.rsplit(".", 1)[-1], patcher.start())
+            self.addCleanup(patcher.stop)
+
+    def test_password_opens_the_session_without_sending_a_code(self):
+        response = self.client.post(LOGIN, {"email": "ana@x.com", "password": "senha123"}, format="json")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["data"]["idToken"], "password-only-token")
+        self.assertEqual(response.data["data"]["user"], {"id": "uid-1", "email": "ana@x.com", "role": "THERAPIST"})
+        self.assertEqual(response.cookies["refresh_token"].value, "password-only-refresh")
+        self.assertEqual(OauthSession.objects.count(), 1)
+        self.assertTrue(OauthAuditLog.objects.filter(event="login", user=self.user).exists())
+        self.send.assert_not_called()
+
+    def test_token_from_password_only_is_accepted(self):
+        self.client.credentials(HTTP_AUTHORIZATION="Bearer password-only-token")
+
+        with patch("apps.auth.services.verify_id_token", return_value={"uid": "uid-1"}):
+            self.assertEqual(self.client.get("/oauth/v1/me").status_code, 200)

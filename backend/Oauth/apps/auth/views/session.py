@@ -1,4 +1,5 @@
 """Entrar, sair, renovar a sessão e consultar quem está logado."""
+from django.conf import settings
 from drf_spectacular.utils import extend_schema
 from rest_framework import exceptions
 from rest_framework.permissions import AllowAny, IsAuthenticated
@@ -27,8 +28,27 @@ from core.schema import LoggedOutSerializer, RevokedSerializer, envelope_of
 from .cookies import REFRESH_COOKIE_NAME, clear_refresh_cookie, set_refresh_cookie
 
 
+def _open_session(request: Request, user: OauthUser, ip: str, tokens: dict) -> Response:
+    OauthSession.objects.create(
+        user=user, user_agent=request.META.get("HTTP_USER_AGENT", ""), ip_address=ip
+    )
+    record("login", user=user, ip_address=ip)
+
+    response = Response(
+        success_envelope(
+            {
+                "idToken": tokens["idToken"],
+                "expiresIn": tokens["expiresIn"],
+                "user": {"id": user.firebase_uid, "email": user.email, "role": user.role},
+            }
+        )
+    )
+    set_refresh_cookie(response, tokens["refreshToken"])
+    return response
+
+
 class LoginView(APIView):
-    """Primeira etapa: confere a senha e envia o código. Não abre sessão."""
+    """Confere a senha. Com LOGIN_SECOND_FACTOR, envia o código e não abre sessão; sem ele, abre."""
 
     permission_classes = [AllowAny]
     throttle_classes = [IpRateThrottle]
@@ -60,6 +80,9 @@ class LoginView(APIView):
         if not user.active:
             raise exceptions.AuthenticationFailed("Conta desativada.")
 
+        if not settings.LOGIN_SECOND_FACTOR:
+            return _open_session(request, user, ip, tokens)
+
         challenge = services.start_login_challenge(user, ip_address=ip)
         return Response(
             success_envelope(
@@ -89,22 +112,7 @@ class LoginVerifyView(APIView):
         with record_if_external_service_fails(user, "login_session_failed"):
             tokens = services.sign_in_after_second_factor(user.firebase_uid)
 
-        OauthSession.objects.create(
-            user=user, user_agent=request.META.get("HTTP_USER_AGENT", ""), ip_address=ip
-        )
-        record("login", user=user, ip_address=ip)
-
-        response = Response(
-            success_envelope(
-                {
-                    "idToken": tokens["idToken"],
-                    "expiresIn": tokens["expiresIn"],
-                    "user": {"id": user.firebase_uid, "email": user.email, "role": user.role},
-                }
-            )
-        )
-        set_refresh_cookie(response, tokens["refreshToken"])
-        return response
+        return _open_session(request, user, ip, tokens)
 
 
 class LogoutView(APIView):

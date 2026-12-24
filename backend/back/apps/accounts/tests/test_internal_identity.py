@@ -341,6 +341,17 @@ class FirebaseAuthDeniesUnknownOrInactiveTests(APITestCase):
     """A autenticacao Firebase de usuario final nao deve mais provisionar
     User localmente nem confiar na role do token - so o local User manda."""
 
+    @override_settings(LOGIN_SECOND_FACTOR=False)
+    def test_password_token_is_accepted_when_second_factor_is_off(self):
+        from unittest.mock import patch
+
+        User.objects.create(firebase_uid="uid-pwd", email="z@x.com", role="THERAPIST", active=True)
+        self.client.credentials(HTTP_AUTHORIZATION="Bearer whatever")
+
+        with patch("apps.accounts.authentication.firebase_auth.verify_id_token", return_value={"uid": "uid-pwd"}):
+            self.assertEqual(self.client.get("/api/v1/me").status_code, 200)
+
+    @override_settings(LOGIN_SECOND_FACTOR=True)
     def test_only_tokens_with_second_factor_are_accepted(self):
         from unittest.mock import patch
 

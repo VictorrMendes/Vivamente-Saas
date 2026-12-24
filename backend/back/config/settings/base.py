@@ -167,6 +167,8 @@ LOGGING = {
 }
 
 FIREBASE_CREDENTIALS_PATH = env("FIREBASE_CREDENTIALS_PATH", default=None)
+# Exige no token a marca do código por e-mail (ADR 0003). Mesmo valor do Oauth.
+LOGIN_SECOND_FACTOR = env.bool("LOGIN_SECOND_FACTOR", default=False)
 
 # Chave publica (PEM) usada para validar o JWT de servico (RS256) da API
 # interna de sync de identidade (apps.accounts.internal_auth). O Oauth

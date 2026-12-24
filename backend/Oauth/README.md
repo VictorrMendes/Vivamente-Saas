@@ -21,7 +21,11 @@ python manage.py sync_identity_outbox
 Em operação, esse reprocessamento precisa de execução periódica e acompanhamento
 de eventos que falharam. O comando não cria um worker permanente.
 
-## Login em duas etapas
+## Login em duas etapas (desligado)
+
+**Desligado por enquanto.** Sem `LOGIN_SECOND_FACTOR=true`, `POST /oauth/v1/login` confere a senha e já devolve
+`{idToken, expiresIn, user}` com o cookie de refresh; nenhum e-mail é enviado. Para religar, use a mesma variável
+no Oauth **e** no Back (só no Back, ele recusaria todo mundo). Ligado, funciona assim:
 
 1. `POST /oauth/v1/login` `{email, password}` confere a senha, envia um código de 6 dígitos ao e-mail
    da conta (Resend) e devolve `{challengeId, expiresIn}`. Ainda não há token nem cookie.
@@ -30,8 +34,8 @@ de eventos que falharam. O comando não cria um worker permanente.
 
 O código vale 10 minutos, aceita 5 tentativas e é de uso único; pedir outro (repetindo o login) anula o
 anterior. Limites: 5 códigos por conta a cada 10 minutos e 10 tentativas por minuto por IP. A conta do
-serviço do Firebase precisa poder assinar custom tokens (chave em `FIREBASE_CREDENTIALS_PATH`), e sem
-o Resend ninguém entra.
+serviço do Firebase precisa poder assinar custom tokens (chave em `FIREBASE_CREDENTIALS_PATH`), e, com a
+segunda etapa ligada, sem o Resend ninguém entra.
 
 ### Captcha em acesso estranho
 
@@ -47,8 +51,8 @@ vem de `NUM_PROXIES`: atrás de um load balancer, configure `1`, senão todos pa
 
 ### Sessão
 
-O Oauth e o Back recusam com `401` qualquer ID token sem `vm_2fa: true`, inclusive os emitidos antes desta
-regra: quem estava logado entra de novo uma vez.
+Com a segunda etapa ligada, o Oauth e o Back recusam com `401` qualquer ID token sem `vm_2fa: true`, inclusive
+os emitidos antes desta regra: quem estava logado entra de novo uma vez.
 
 ## Administração de contas
 

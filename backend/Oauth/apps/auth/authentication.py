@@ -1,3 +1,4 @@
+from django.conf import settings
 from rest_framework.authentication import BaseAuthentication
 from rest_framework.exceptions import AuthenticationFailed
 from rest_framework.request import Request
@@ -20,8 +21,8 @@ class FirebaseTokenAuthentication(BaseAuthentication):
         except services.FirebaseAuthError as exc:
             raise AuthenticationFailed(str(exc)) from exc
 
-        # Sem a marca, o token veio só da senha (ex.: direto do Firebase).
-        if claims.get(services.SECOND_FACTOR_CLAIM) is not True:
+        # Com a segunda etapa ligada: sem a marca, o token veio só da senha (ex.: direto do Firebase).
+        if settings.LOGIN_SECOND_FACTOR and claims.get(services.SECOND_FACTOR_CLAIM) is not True:
             raise AuthenticationFailed("Sessao sem a segunda etapa. Entre novamente.")
 
         try:
