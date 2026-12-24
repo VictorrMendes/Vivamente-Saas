@@ -53,3 +53,19 @@ def validate_photo_url(value):
         raise ValidationError("Imagem corrompida.")
     if not _MAGIC[match.group(1)](raw):
         raise ValidationError("O arquivo não é uma imagem do tipo informado.")
+
+
+# --- Desenho do terapeuta -------------------------------------------------------------------
+# Guardamos so as escolhas; o desenho e as cores ficam em frontend/design/avatar.js (ADR 0004).
+# Cada numero e a posicao na lista de opcoes de la: mudou a quantidade la, mude aqui.
+AVATAR_OPTIONS = {"hair": 5, "skin": 6, "hair_color": 6, "outfit": 6, "chair": 4}
+
+
+def validate_avatar(value: object) -> None:
+    if value is None:
+        return
+    if not isinstance(value, dict) or value.keys() != AVATAR_OPTIONS.keys():
+        raise ValidationError("Escolha cabelo, pele, cor do cabelo, roupa e poltrona.")
+    # type() e nao isinstance(): True e um int e passaria como escolha 1.
+    if not all(type(value[key]) is int and 0 <= value[key] < total for key, total in AVATAR_OPTIONS.items()):
+        raise ValidationError("Uma das escolhas do desenho não existe.")

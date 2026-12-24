@@ -109,7 +109,9 @@ Campos: `id, firebase_uid, email, role, active, created_at, updated_at`.
 | PATCH | `/api/v1/professionals/{id}/public-profile` | dono do perfil ou ADMIN | edita só o que aparece na página pública |
 | GET/POST/PATCH/DELETE | `/api/v1/specialties` | leitura livre; escrita só ADMIN | `?ordering=name` |
 
-Campos de `Professional`: `id, user, user_email, slug, full_name, bio, photo_url, registration, is_public, specialties[], created_at, updated_at`. Na escrita, `specialty_ids` (lista de IDs) em vez de `specialties`.
+Campos de `Professional`: `id, user, user_email, slug, full_name, bio, photo_url, avatar, registration, is_public, specialties[], created_at, updated_at`. Na escrita, `specialty_ids` (lista de IDs) em vez de `specialties`.
+
+`avatar` é o desenho que o terapeuta escolhe para quando não há foto: `null` ou exatamente `{ "hair": 0-4, "skin": 0-5, "hair_color": 0-5, "outfit": 0-5, "chair": 0-3 }` (inteiros; a lista de opções fica nos frontends, ver ADR 0004). Qualquer outra forma responde `400`.
 
 ---
 
@@ -164,7 +166,7 @@ Campos: `id, professional, name, email, phone, message, service, status, created
 ```
 Resposta é **mínima de propósito**: `{ "id": 42, "status": "NEW" }` — não ecoa os dados de contato que o próprio cliente acabou de enviar. `professionalSlug` precisa apontar pra um profissional com `is_public=true` (senão `400`).
 
-**`GET /public/professionals/{slug}`** retorna: `slug, full_name, bio, photo_url, registration, specialties[], services[]` — nunca telefone, agenda interna ou dado de cliente.
+**`GET /public/professionals/{slug}`** retorna: `slug, full_name, bio, photo_url, avatar, registration, specialties[], services[]` — nunca telefone, agenda interna ou dado de cliente.
 
 ---
 

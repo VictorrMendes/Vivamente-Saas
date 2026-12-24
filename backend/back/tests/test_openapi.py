@@ -93,7 +93,7 @@ class OpenAPIContractTests(SimpleTestCase):
         self.assertEqual(self.schema["paths"][profile_path]["get"].get("security"), [{}])
         profile = self.resolve(self.response(profile_path)["properties"]["data"])
         self.assertEqual(set(profile["properties"]), {
-            "slug", "full_name", "bio", "photo_url", "registration", "specialties", "services",
+            "slug", "full_name", "bio", "photo_url", "avatar", "registration", "specialties", "services",
         })
         public_request = self.response("/api/v1/public/appointment-requests", "post", "201")
         self.assertEqual(set(self.resolve(public_request["properties"]["data"])["properties"]), {"id", "status"})

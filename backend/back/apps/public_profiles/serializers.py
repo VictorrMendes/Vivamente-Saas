@@ -23,7 +23,7 @@ class PublicProfessionalSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Professional
-        fields = ["slug", "full_name", "bio", "photo_url", "registration", "specialties", "services"]
+        fields = ["slug", "full_name", "bio", "photo_url", "avatar", "registration", "specialties", "services"]
         read_only_fields = fields
 
     @extend_schema_field(PublicServiceSerializer(many=True))
@@ -43,7 +43,7 @@ class PublicProfessionalListSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Professional
-        fields = ["slug", "full_name", "bio", "photo_url", "registration", "specialties"]
+        fields = ["slug", "full_name", "bio", "photo_url", "avatar", "registration", "specialties"]
         read_only_fields = fields
 
 
@@ -54,5 +54,5 @@ class PublicProfileUpdateSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Professional
-        fields = ["bio", "photo_url", "registration", "is_public", "specialty_ids"]
+        fields = ["bio", "photo_url", "avatar", "registration", "is_public", "specialty_ids"]
         extra_kwargs = {"bio": {"max_length": BIO_MAX}}
