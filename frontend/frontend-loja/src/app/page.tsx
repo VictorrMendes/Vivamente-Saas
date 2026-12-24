@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowDown, ArrowRight, ArrowUpRight, Leaf, MessageCircle } from "lucide-react";
+import { ArrowUpRight, MessageCircle } from "lucide-react";
 import { Armchair } from "@/components/armchair";
+import { HomeHero } from "@/components/home-hero";
 
 export const metadata: Metadata = {
   title: { absolute: "VivaMente Terapias | Conexões que acolhem" },
@@ -25,25 +26,7 @@ const questions = [
 export default function Home() {
   return (
     <div className="company-landing">
-      <section className="landing-container company-hero" aria-labelledby="company-title">
-        <div className="company-hero-copy" data-reveal>
-          <p className="eyebrow"><span className="eyebrow-dot" /> VIVAMENTE TERAPIAS</p>
-          <h1 id="company-title" className="hero-title">Cuidar começa<br />com uma boa<br /><em>conexão.</em></h1>
-          <p className="hero-description">Entre quem busca acolhimento e quem escolheu cuidar, existe um encontro. A VivaMente ajuda esse encontro a acontecer.</p>
-          <div className="landing-actions">
-            <a className="landing-button" href="#para-voce">Busco atendimento <ArrowUpRight size={18} aria-hidden /></a>
-            <a className="landing-text-link" href="#para-terapeutas">Sou terapeuta <ArrowRight size={17} aria-hidden /></a>
-          </div>
-          <a className="hero-explore" href="#a-vivamente"><ArrowDown size={16} aria-hidden /> Conheça o nosso propósito</a>
-        </div>
-        <div className="connection-art" aria-hidden="true" data-reveal>
-          <div className="connection-art-grid" />
-          <span className="art-caption">PESSOAS, ANTES DE TUDO.</span>
-          <div className="connection-arches"><span /><span /></div>
-          <div className="art-message">Escuta.<br />Encontro.<br /><em>Cuidado.</em></div>
-          <div className="art-bottom"><span>Há espaço para<br />a sua história.</span><Leaf size={30} strokeWidth={1.1} /></div>
-        </div>
-      </section>
+      <HomeHero />
 
       <section id="a-vivamente" className="company-purpose mesa section-anchor" aria-labelledby="purpose-title">
         <div className="landing-container" data-reveal>
@@ -92,11 +75,13 @@ export default function Home() {
         </div>
       </section>
 
-      <section id="perguntas" className="landing-container faq-section section-anchor" aria-labelledby="faq-title" data-reveal>
-        <div><p className="eyebrow">ANTES DO PRIMEIRO PASSO</p><h2 id="faq-title" className="section-title">Vamos esclarecer<br />algumas dúvidas?</h2></div>
-        <div className="faq-list">{questions.map(({ question, answer }) => <details key={question}><summary>{question}<span className="faq-indicator" aria-hidden>+</span></summary><p>{answer}</p></details>)}</div>
+      <section id="perguntas" className="mesa mesa-funda section-anchor" aria-labelledby="faq-title">
+        <div className="landing-container faq-section" data-reveal>
+          <h2 id="faq-title" className="section-title">Vamos esclarecer<br />algumas dúvidas?</h2>
+          <div className="papel faq-list">{questions.map(({ question, answer }) => <details key={question}><summary>{question}<span className="faq-indicator" aria-hidden>+</span></summary><p>{answer}</p></details>)}</div>
+        </div>
+        <p className="landing-container company-signoff">Uma conexão de cada vez.</p>
       </section>
-      <div className="landing-container company-signoff"><span>Uma conexão de cada vez.</span><Leaf size={25} strokeWidth={1.3} aria-hidden /></div>
     </div>
   );
 }
