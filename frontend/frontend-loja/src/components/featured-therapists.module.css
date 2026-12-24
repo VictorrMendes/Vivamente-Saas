@@ -1,0 +1,18 @@
+/* "Quem atende", na home: retratos em arco sobre a mesa. */
+.people { padding-block: 72px; }
+.people h2 { margin-bottom: 28px; }
+.list { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; margin-bottom: 32px; }
+.card { display: block; border-radius: var(--radius-lg); }
+.portrait { overflow: hidden; border-radius: 999px 999px 14px 14px; }
+.portrait :global(.professional-portrait) { border-radius: 0; }
+.card h3 { margin-top: 14px; font-family: var(--font-newsreader), Georgia, serif; font-size: var(--text-h5); font-weight: 500; line-height: 1.2; overflow-wrap: anywhere; }
+.card p { margin-top: 4px; font-size: var(--text-body-sm); color: var(--color-text-muted); }
+@media (prefers-reduced-motion: no-preference) {
+  .portrait svg { transition: scale .5s cubic-bezier(.16, 1, .3, 1); transform-origin: 50% 100%; }
+  .card:hover .portrait svg, .card:focus-visible .portrait svg { scale: 1.07; }
+}
+@media (max-width: 767px) {
+  .people { padding-block: 48px; }
+  .list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 12px; }
+  .card h3 { font-size: var(--text-h6); }
+}

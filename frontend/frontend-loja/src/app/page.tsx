@@ -2,7 +2,20 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowUpRight, MessageCircle } from "lucide-react";
 import { Armchair } from "@/components/armchair";
+import { FeaturedTherapists } from "@/components/featured-therapists";
 import { HomeHero } from "@/components/home-hero";
+import { loadProfessionalsCatalog } from "@/lib/api/professionals-catalog";
+
+// Os retratos vêm do Back; a página é refeita no máximo a cada minuto.
+export const revalidate = 60;
+
+/** Os quatro cadastros mais recentes. Sem resposta, a home fica sem a seção, e não fora do ar. */
+async function loadFeatured() {
+  const result = await loadProfessionalsCatalog({ page: 1 });
+  if (result.ok) return result.catalog.data.slice(0, 4);
+  console.error(`[home] seção "Quem atende" oculta: catálogo ${result.reason}`);
+  return [];
+}
 
 export const metadata: Metadata = {
   title: { absolute: "VivaMente Terapias | Conexões que acolhem" },
@@ -23,7 +36,8 @@ const questions = [
   { question: "Sou terapeuta. Como posso fazer parte?", answer: "Apresente seu trabalho à equipe VivaMente para conhecer as possibilidades de participação. O interesse em fazer parte é diferente de uma solicitação de atendimento como paciente." },
 ];
 
-export default function Home() {
+export default async function Home() {
+  const featured = await loadFeatured();
   return (
     <div className="company-landing">
       <HomeHero />
@@ -37,6 +51,8 @@ export default function Home() {
           </div>
         </div>
       </section>
+
+      <FeaturedTherapists professionals={featured} />
 
       <section id="para-voce" className="mesa mesa-funda section-anchor" aria-labelledby="patient-title">
         <div className="landing-container audience-section">
