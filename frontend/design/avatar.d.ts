@@ -16,3 +16,10 @@ export function chairMarkup(color: string, shade: string): string;
 
 /** Caderno fechado deixado no assento da poltrona vazia. */
 export const closedBookMarkup: string;
+
+/** As escolhas com nome (e cor, quando houver), na ordem que o Back guarda. */
+export const avatarChoices: readonly {
+  key: keyof Avatar;
+  label: string;
+  options: readonly { label: string; color?: string }[];
+}[];

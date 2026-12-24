@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { avatarDrawing, type Avatar } from "@vivamente/design/avatar";
+import { avatarChoices, avatarDrawing, type Avatar } from "@vivamente/design/avatar";
 import { ProfessionalPortrait } from "./professional-portrait";
 
 afterEach(cleanup);
@@ -30,6 +30,10 @@ describe("avatarDrawing", () => {
       expect(without).not.toContain("data-beard");
       expect(withBeard).toContain("data-beard");
     }
+  });
+
+  it("os nomes das opções acompanham o que dá para desenhar", () => {
+    expect(Object.fromEntries(avatarChoices.map((choice) => [choice.key, choice.options.length]))).toEqual(TOTALS);
   });
 
   it("não desenha com dado ausente ou de outro formato", () => {

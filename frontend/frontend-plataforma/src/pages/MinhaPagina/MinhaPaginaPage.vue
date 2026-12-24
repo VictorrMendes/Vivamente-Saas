@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { avatarDrawing, type Avatar } from '@vivamente/design/avatar';
 import { LIMITS } from '@/lib/fieldLimits';
 import { photoFileProblem, photoToDataUrl } from '@/lib/photo';
 import FieldCount from '@/components/ui/FieldCount.vue';
@@ -10,16 +11,18 @@ import Button from '@/components/ui/Button.vue';
 import Badge from '@/components/ui/Badge.vue';
 import Skeleton from '@/components/ui/Skeleton.vue';
 import ModuleBanner from '@/components/layout/ModuleBanner.vue';
+import AvatarEditor from './AvatarEditor.vue';
 import { labelClass } from '@/constants/formClasses';
 
 const { profile, showLoading, error, saving, saveError, saved, load, save } = useMyPublicProfile();
 const { specialties, load: loadSpecialties } = useSpecialties();
 
 // Só os campos confirmados em PATCH /professionals/{id}/public-profile
-// (bio, photo_url, is_public, specialty_ids) — nome/slug não fazem parte
+// (bio, photo_url, avatar, is_public, specialty_ids) — nome/slug não fazem parte
 // desse endpoint, então ficam só como leitura aqui.
 const form = reactive({
   photoUrl: '',
+  avatar: null as Avatar | null,
   bio: '',
   isPublic: true,
   specialtyIds: [] as number[],
@@ -30,6 +33,7 @@ watch(
   (value) => {
     if (!value) return;
     form.photoUrl = value.photoUrl ?? '';
+    form.avatar = value.avatar ?? null;
     form.bio = value.bio;
     form.isPublic = value.isPublic;
     form.specialtyIds = [...value.specialtyIds];
@@ -82,6 +86,8 @@ const initials = computed(() =>
     .map((part) => part[0]?.toUpperCase())
     .join(''),
 );
+
+const previewDrawing = computed(() => avatarDrawing(form.avatar));
 
 const selectedSpecialtyNames = computed(() =>
   form.specialtyIds.map((id) => specialties.value.find((s) => s.id === id)?.name).filter((name): name is string => Boolean(name)),
@@ -141,6 +147,8 @@ onMounted(() => {
           <p v-else class="mt-1 text-caption text-text-muted">JPEG, PNG ou WebP, até 10 MB (a foto é reduzida automaticamente).</p>
         </div>
 
+        <AvatarEditor v-model="form.avatar" :has-photo="Boolean(form.photoUrl)" />
+
         <div>
           <label for="my-bio" :class="labelClass">Bio</label>
           <textarea
@@ -194,6 +202,13 @@ onMounted(() => {
               :src="form.photoUrl"
               :alt="profile.fullName"
               class="h-16 w-16 rounded-pill object-cover"
+            />
+            <svg
+              v-else-if="previewDrawing"
+              viewBox="0 0 384 480"
+              class="h-20 w-16 shrink-0 rounded-md"
+              aria-hidden="true"
+              v-html="previewDrawing.markup"
             />
             <div
               v-else

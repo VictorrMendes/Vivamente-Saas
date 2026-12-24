@@ -93,3 +93,14 @@ export function avatarDrawing(value) {
     '<path d="M250 420c8-9 17-9 25-2 9 8 18 14 14 22-5 9-18 6-28-2-8-6-15-12-11-18z" fill="#46281b"/></g>';
   return { background, markup };
 }
+
+// Nomes para a tela de montagem, na mesma ordem das listas acima.
+const named = (names, colors) => names.map((label, i) => (colors ? { label, color: colors[i] } : { label }));
+export const avatarChoices = [
+  { key: 'hair', label: 'Cabelo', options: named(['Curto de lado', 'Longo', 'Coque', 'Cacheado', 'Curto repicado']) },
+  { key: 'beard', label: 'Barba', options: named(['Sem barba', 'Com barba']) },
+  { key: 'skin', label: 'Tom de pele', options: named(['Tom 1', 'Tom 2', 'Tom 3', 'Tom 4', 'Tom 5', 'Tom 6'], SKIN) },
+  { key: 'hair_color', label: 'Cor do cabelo', options: named(['Preto', 'Castanho escuro', 'Castanho', 'Loiro', 'Ruivo', 'Grisalho'], HAIR_COLOR) },
+  { key: 'outfit', label: 'Roupa', options: named(['Verde', 'Mostarda', 'Terracota', 'Vinho', 'Azul', 'Areia'], OUTFIT) },
+  { key: 'chair', label: 'Poltrona', options: named(['Oliva', 'Terracota', 'Musgo', 'Areia'], CHAIR.map(([color]) => color)) },
+];
