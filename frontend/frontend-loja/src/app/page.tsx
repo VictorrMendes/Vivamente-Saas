@@ -4,6 +4,7 @@ import { ArrowUpRight, MessageCircle } from "lucide-react";
 import { Armchair } from "@/components/armchair";
 import { FeaturedTherapists } from "@/components/featured-therapists";
 import { HomeHero } from "@/components/home-hero";
+import { LetterBranch, Postmark } from "@/components/letter";
 import { loadProfessionalsCatalog } from "@/lib/api/professionals-catalog";
 
 // Os retratos vêm do Back; a página é refeita no máximo a cada minuto.
@@ -43,11 +44,22 @@ export default async function Home() {
       <HomeHero />
 
       <section id="a-vivamente" className="company-purpose mesa section-anchor" aria-labelledby="purpose-title">
-        <div className="landing-container" data-reveal>
+        <div className="landing-container letter-stack" data-reveal="letter">
           <div className="papel carta">
             <span className="selo selo-marca" aria-hidden="true"><span className="brand-symbol"><span /><span /></span></span>
-            <h2 id="purpose-title" className="section-title">Pessoas que precisam de cuidado.<br /><span className="text-text-muted">Pessoas que fazem do cuidado seu trabalho.</span></h2>
-            <div className="purpose-description"><p>A VivaMente conecta essas histórias. Somos uma empresa que aproxima pessoas e profissionais da área terapêutica, com uma presença digital que torna esse primeiro encontro mais simples.</p><p>De um lado, um caminho para buscar atendimento. Do outro, espaço para apresentar seu trabalho e organizar novas conexões.</p></div>
+            <Postmark className="letter-postmark" />
+            <h2 id="purpose-title" className="section-title">Cuidar também é conectar.</h2>
+            <div className="purpose-description">
+              <p>Toda pessoa tem uma história. E toda história merece ser escutada.</p>
+              <p>Na VivaMente, aproximamos quem busca acolhimento de quem escolheu cuidar. Criamos um espaço para que esse encontro aconteça de forma simples, humana e respeitosa.</p>
+            </div>
+            <p className="letter-signoff">Com carinho,</p>
+            <svg className="letter-signature" viewBox="0 0 218 58" role="img" aria-label="VivaMente">
+              <path pathLength="1" d="M4 21C23 -1 22 12 20 42Q34 13 46 5" />
+              <path pathLength="1" d="M41 26C29 49 44 40 51 25C48 51 67 32 64 24C61 30 68 30 78 25C70 27 64 42 71 40Q76 39 83 25C74 47 86 42 97 26C110 7 114 2 110 14L101 40Q122 10 126 10L119 38C133 18 149 0 143 14C129 48 137 42 149 34C163 22 152 22 147 32C141 45 155 42 168 25L162 40Q185 12 177 32C169 50 188 31 198 13C186 32 179 50 198 34C210 22 199 23 195 34C191 45 205 40 214 32" />
+              <path pathLength="1" d="M44 19l1-2M181 24l26-4M52 51Q123 41 188 48" />
+            </svg>
+            <LetterBranch className="letter-branch" />
           </div>
         </div>
       </section>

@@ -1,8 +1,8 @@
 import { Armchair } from "./armchair";
 import styles from "./home-hero.module.css";
 
-const stars = [[226, 96, 2.5], [262, 160, 2], [300, 84, 3], [342, 200, 2], [412, 92, 2.5], [430, 190, 2], [214, 190, 2], [394, 240, 2.5]];
-const drops = Array.from({ length: 36 }, (_, i) => ({ d: `M${205 + ((i * 61) % 250)} ${60 + ((i * 89) % 300)}l-4 14`, delay: `-${((i * 0.137) % 0.9).toFixed(2)}s` }));
+const stars = [[226, 96, 2.5], [262, 160, 2], [300, 84, 3], [342, 180, 2], [412, 104, 2.5], [430, 156, 2], [214, 152, 2], [280, 119, 1.5], [356, 70, 2], [252, 90, 1.5], [341, 103, 1.5], [295, 172, 1.5]];
+const drops = Array.from({ length: 36 }, (_, i) => ({ d: `M${205 + ((i * 61) % 250)} ${60 + ((i * 89) % 300)}l-3 12`, delay: `-${((i * 0.61) % 2.8).toFixed(2)}s` }));
 
 /** Duas poltronas perto da janela. O tempo lá fora segue o data-mood do topo. */
 export function WindowScene() {
@@ -10,6 +10,16 @@ export function WindowScene() {
     <svg className={styles.scene} viewBox="0 0 640 560" role="img" aria-label="Duas poltronas frente a frente, perto de uma janela">
       <defs>
         <linearGradient id="scene-sky" x2="0" y2="1"><stop className={styles.skyTop} /><stop offset="1" className={styles.skyBottom} /></linearGradient>
+        <linearGradient id="scene-mist" x2="0" y2="1">
+          <stop stopColor="var(--ridge)" /><stop offset="1" stopColor="var(--mist)" />
+        </linearGradient>
+        <linearGradient id="scene-clouds" x2="0" y2="1">
+          <stop stopColor="#f4f5ef" /><stop offset="1" stopColor="#bacdd1" />
+        </linearGradient>
+        <radialGradient id="scene-dawn">
+          <stop stopColor="var(--glow)" /><stop offset="1" stopColor="#ffdfb5" stopOpacity="0" />
+        </radialGradient>
+        <path id="scene-pine" d="M0 0v-10h-15l10-18h-7l9-18h-5l9-25 9 25H5l9 18H7l10 18H3V0z" />
         <clipPath id="scene-window"><path d="M190 372V170a130 130 0 0 1 260 0v202z" /></clipPath>
       </defs>
       <path className={styles.floor} d="M-2000 440H3000V900H-2000z" fill="var(--mesa-funda)" />
@@ -17,17 +27,43 @@ export function WindowScene() {
       <path d="M178 384V170a142 142 0 0 1 284 0v214z" fill="#e9e2d2" />
       <g clipPath="url(#scene-window)">
         <path d="M180 30h280v350H180z" fill="url(#scene-sky)" />
-        <g className={`${styles.stars} ${styles.weather}`} fill="#fff3d6">{stars.map(([cx, cy, r]) => <circle key={`${cx}-${cy}`} cx={cx} cy={cy} r={r} />)}</g>
-        <g className={styles.sun}><circle cx="372" cy="150" r="34" /></g>
+        <g className={`${styles.stars} ${styles.weather}`} fill="#fff3d6">
+          {stars.map(([cx, cy, r]) => <circle key={`${cx}-${cy}`} cx={cx} cy={cy} r={r} />)}
+          <path d="M250 113q1 10 8 11-7 1-8 11-1-10-8-11 7-1 8-11M381 78q1 7 6 8-5 1-6 8-1-7-6-8 5-1 6-8" />
+          <path d="M380 114a34 34 0 1 0 23 54 33 33 0 0 1-23-54Z" />
+        </g>
+        <g className={styles.sun}>
+          <ellipse cx="372" cy="150" rx="145" ry="110" fill="url(#scene-dawn)" />
+          <circle cx="372" cy="150" r="34" />
+        </g>
         <g className={styles.cloud} opacity=".35"><path d="M250 150a22 22 0 0 1 40-8 18 18 0 0 1 28 14 14 14 0 0 1-4 27h-62a17 17 0 0 1-2-33z" /></g>
         <g className={styles.cloud} opacity=".22"><path d="M300 96a16 16 0 0 1 30-5 13 13 0 0 1 20 11 10 10 0 0 1-3 19h-45a12 12 0 0 1-2-25z" /></g>
+        <g className={`${styles.overcast} ${styles.weather}`}>
+          <path d="M150 85Q192 44 238 82C262 48 317 54 330 93Q362 82 384 105C410 76 453 69 490 92V246H150Z" fill="url(#scene-clouds)" opacity=".55" />
+          <path d="M150 108C182 77 218 84 233 108C251 82 293 78 309 110Q336 105 351 132C365 117 381 114 397 120C414 87 459 85 490 104V252H150Z" fill="url(#scene-clouds)" />
+        </g>
         <path d="M180 282c60-46 104-34 150-6s86 8 130-22v126H180z" fill="#7f9c7c" />
         <path d="M180 322c54-20 92-12 140 8s90 10 140-12v62H180z" fill="#4c7a66" />
         <path d="M180 352c80-14 170 14 280-6v40H180z" fill="#2c5f50" />
-        <g className={`${styles.rain} ${styles.weather}`} stroke="#dce8ea" strokeWidth="2" strokeLinecap="round">{drops.map((drop) => <path key={drop.d} d={drop.d} style={{ animationDelay: drop.delay }} />)}</g>
-        <g className={`${styles.fog} ${styles.weather}`} fill="#eef0ea">
-          <rect x="180" y="190" width="290" height="46" rx="23" opacity=".55" /><rect x="200" y="260" width="290" height="60" rx="30" opacity=".7" /><rect x="150" y="330" width="330" height="52" rx="26" opacity=".85" />
+        <g className={`${styles.valley} ${styles.weather}`}>
+          <path className={`${styles.birds} ${styles.weather}`} d="M245 140q8-1 13 6 3-9 12-10m6-19q6 0 9 5 3-6 9-7" fill="none" stroke="var(--near)" strokeWidth="2.5" strokeLinecap="round" />
+          <path d="M180 200q42-38 79-16t70 12q30-10 54 0t77-29v100H180z" fill="url(#scene-mist)" />
+          <path d="M180 232q30 10 75-4t88 8q27 11 58-4t59-4v69H180z" fill="url(#scene-mist)" />
+          <path d="M180 274H460V380H180z" fill="var(--lake)" />
+          <path d="M180 240c65-11 102 33 176 37-50 6-97 0-176 20z" fill="var(--far)" />
+          <path d="M460 234c-34 0-58 37-96 44q47 6 96 6z" fill="var(--far-right)" />
+          <path className={styles.reflection} d="M358 283h25m-38 8h32m-16 10h31m-51 10h29" stroke="var(--light)" strokeWidth="3" strokeLinecap="round" />
+          <g className={`${styles.pines} ${styles.weather}`} fill="var(--near)">
+            <use href="#scene-pine" transform="translate(202 275) scale(.53)" />
+            <use href="#scene-pine" transform="translate(223 286) scale(.8)" />
+            <use href="#scene-pine" transform="translate(244 294) scale(.52)" />
+          </g>
+          <path d="M180 267c56-4 85 38 154 39-41 12-92-1-154 29z" fill="var(--near)" />
+          <path className={`${styles.pair} ${styles.weather}`} d="M404 310v-19c-20 0-4-44 2-44s20 44 2 44v19zm24-10v-17c-22 0-5-52 2-52s24 52 2 52v17z" fill="var(--near-right)" />
+          <path d="M460 278c-42 6-48 48-182 56q75 15 182 28z" fill="var(--near-right)" />
+          <path d="M180 314c97 1 144 49 280 20v50H180z" fill="var(--shore)" />
         </g>
+        <g className={`${styles.rain} ${styles.weather}`} stroke="#dce8ea" strokeWidth="2" strokeLinecap="round">{drops.map((drop) => <path key={drop.d} d={drop.d} style={{ animationDelay: drop.delay }} />)}</g>
       </g>
       <path d="M320 40v332M190 218h260" stroke="#e9e2d2" strokeWidth="9" />
       <path d="M164 372h312v16H164z" fill="#f6f0e2" />

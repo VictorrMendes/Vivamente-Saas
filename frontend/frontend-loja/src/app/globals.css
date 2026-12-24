@@ -30,7 +30,7 @@ button, summary { cursor: pointer; }
 main :where(section, form, article, li, .landing-container) { min-width: 0; }
 main :where(h1, h2, h3, p, a, label) { overflow-wrap: anywhere; }
 main :where(input, select, textarea) { min-width: 0; max-width: 100%; }
-.purpose-description > *, .audience-section > *, .invitation-layout > *, .faq-section > * { min-width: 0; }
+.audience-section > *, .invitation-layout > *, .faq-section > * { min-width: 0; }
 .section-anchor { scroll-margin-top: 104px; }
 .section-title { font-family: var(--font-newsreader), Georgia, serif; font-size: clamp(var(--text-h3), 3.5vw, calc(var(--text-h1) * .92)); font-weight: 400; line-height: 1.16; letter-spacing: -.025em; text-wrap: balance; }
 .section-title em { font-weight: 400; color: var(--color-primary-600); }
@@ -91,11 +91,37 @@ main :where(input, select, textarea) { min-width: 0; max-width: 100%; }
 .footer-bottom { border-top: 1px solid var(--color-border); padding-block: 24px; display: flex; gap: 20px; justify-content: space-between; color: var(--color-text-muted); font-size: var(--text-caption); }
 
 /* Home institucional: o topo fica em components/home-hero.module.css. */
-.company-purpose { padding-block: 88px; }
-.carta { max-width: 920px; margin-inline: auto; padding: clamp(28px, 5vw, 64px); }
-.selo-marca { position: absolute; top: 28px; right: 28px; display: grid; place-items: center; width: 70px; height: 80px; color: #17423a; rotate: 4deg; }
-.company-purpose .section-title { padding-right: 96px; font-size: clamp(var(--text-h3), 3vw, var(--text-h2)); }
-.purpose-description { display: grid; grid-template-columns: 1fr 1fr; gap: 36px; margin-top: 28px; color: var(--color-text-muted); font-size: var(--text-body-sm); line-height: 1.85; }
+.company-purpose { padding-block: 76px 56px; overflow: clip; }
+.letter-stack { position: relative; max-width: 984px; }
+.letter-stack::before { content: ""; position: absolute; inset: 2px 4px -4px; rotate: -1.8deg; background: #e7d9bb; border-radius: 5px; box-shadow: 0 14px 32px #0003; }
+.carta {
+  padding: clamp(44px, 5vw, 68px) clamp(36px, 6vw, 84px) 44px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='grain'%3E%3CfeTurbulence baseFrequency='.78' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath fill='%23000' opacity='.085' filter='url(%23grain)' d='M0 0h160v160H0z'/%3E%3C/svg%3E");
+  box-shadow: 0 3px 9px #47341120, 0 22px 34px -22px #0008;
+}
+.selo-marca { position: absolute; top: 32px; right: 38px; display: grid; place-items: center; width: 76px; height: 88px; color: #17423a; rotate: 5deg; }
+.letter-postmark { position: absolute; width: 124px; top: 70px; right: 85px; fill: none; stroke: #385249; stroke-width: 1.6; opacity: .62; rotate: -12deg; }
+.company-purpose .section-title { padding-right: 150px; color: var(--color-primary-700); }
+.purpose-description { max-width: min(55ch, 100% - 174px); margin-top: 20px; font-size: clamp(1rem, 1.5vw, 1.125rem); line-height: 1.75; color: #354c43; text-wrap: pretty; }
+.purpose-description p + p { margin-top: 12px; }
+.letter-signoff { margin-top: 26px; font: italic 1.25rem/1.4 var(--font-newsreader), Georgia, serif; }
+.letter-signature { width: 184px; margin-top: 3px; fill: none; stroke: var(--color-primary-600); stroke-linecap: round; stroke-linejoin: round; stroke-width: 2.4; rotate: -4deg; }
+.letter-branch { position: absolute; bottom: -12px; right: -12px; width: 24%; rotate: 90deg; filter: drop-shadow(3px 4px 3px #163a3026); pointer-events: none; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .letter-open { animation: letter-arrive .8s cubic-bezier(.22, 1, .36, 1); }
+  .letter-open :is(.section-title, .purpose-description, .letter-signoff) { animation: letter-fade .55s .32s ease-out backwards; }
+  .letter-open .purpose-description { animation-delay: .5s; }
+  .letter-open .letter-signoff { animation-delay: .87s; }
+  .letter-open .letter-postmark { animation: letter-stamp .32s .85s ease-out backwards; }
+  .letter-open .letter-signature path { stroke-dasharray: 1; animation: letter-write .9s 1.35s linear backwards; }
+  .letter-open .letter-signature path:first-child { animation-delay: 1.15s; animation-duration: .2s; }
+  .letter-open .letter-signature path:last-child { animation-delay: 2.25s; animation-duration: .25s; }
+}
+@keyframes letter-arrive { from { opacity: 0; transform: translateY(36px) rotate(1.8deg); } }
+@keyframes letter-fade { from { opacity: 0; translate: 0 6px; } }
+@keyframes letter-stamp { from { opacity: 0; scale: 1.35; } 65% { scale: .96; } }
+@keyframes letter-write { from { stroke-dashoffset: 1; opacity: 0; } 3% { opacity: 1; } }
 .audience-section { display: grid; grid-template-columns: 1fr 1fr; gap: 112px; align-items: center; padding-block: 104px; }
 .audience-intro .section-description { margin-block: 24px 28px; }
 .patient-steps { padding: clamp(8px, 2vw, 20px) clamp(20px, 3vw, 40px); }
@@ -194,14 +220,18 @@ main:has(> .catalog-desk) { background: var(--mesa); }
   .mobile-navigation { display: flex; flex-direction: column; border-top: 1px solid var(--color-border); padding: 12px 20px 20px; gap: 4px; }
   .mobile-navigation > a { display: flex; align-items: center; justify-content: space-between; min-height: 44px; padding: 10px; font-size: var(--text-body-sm); }
   .section-anchor { scroll-margin-top: 88px; }
-  .purpose-description, .audience-section, .faq-section { grid-template-columns: 1fr; gap: 28px; }
+  .audience-section, .faq-section { grid-template-columns: 1fr; gap: 28px; }
   .company-purpose, .therapist-invitation { padding-block: 48px; }
-  .purpose-description { gap: 16px; margin-top: 24px; }
+  .carta { padding: 102px clamp(22px, 6vw, 40px) 32px; }
+  .purpose-description { max-width: none; margin-top: 16px; }
   .audience-section, .faq-section { padding-block: 56px; }
   .audience-section { gap: 32px; }
   .invitation-layout { grid-template-columns: minmax(0, 1fr); }
   .postal-verso { border-left: none; border-top: 1px solid var(--color-border); }
-  .selo-marca { position: static; margin-bottom: 20px; }
+  .selo-marca { top: 18px; right: 20px; width: 54px; height: 64px; }
+  .letter-postmark { top: 44px; right: 54px; width: 92px; }
+  .letter-signature { width: min(150px, 60%); }
+  .letter-branch { width: min(35%, 144px); bottom: -6px; right: -5px; }
   .company-purpose .section-title { padding-right: 0; }
   .faq-section { gap: 32px; }
   .footer-main, .footer-bottom { flex-direction: column; }

@@ -26,3 +26,8 @@ skills-lock.json
 backup-git-*/
 .ai-memory.toml
 docs
+CLAUDE.md
+HANDOFF.md
+.ai-memory.toml.bak
+VivaMente Terapias v2.html
+VivaMente Terapias.html

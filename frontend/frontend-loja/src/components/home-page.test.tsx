@@ -21,7 +21,10 @@ describe("home institucional", () => {
     for (const id of ["a-vivamente", "para-voce", "como-funciona", "para-terapeutas"]) expect(html).toContain(`id="${id}"`);
     expect(html).toContain('href="/contato?interesse=atendimento"');
     expect(html).toContain('href="/contato?interesse=terapeuta"');
-    expect(html).toContain("Pessoas que fazem do cuidado seu trabalho.");
+    expect(html).toContain("Cuidar também é conectar.");
+    expect(html).toContain("Toda pessoa tem uma história. E toda história merece ser escutada.");
+    expect(html).toContain("Com carinho,");
+    expect(html).toContain('aria-label="VivaMente"');
     expect(html).toContain("Um pedido de atendimento abre uma conversa.");
     expect(html).toContain("Organização para o dia a dia");
   });
@@ -54,7 +57,7 @@ describe("home institucional", () => {
     const html = await render();
 
     expect(html).not.toContain("Quem atende");
-    expect(html).toContain("Pessoas que fazem do cuidado seu trabalho.");
+    expect(html).toContain("Cuidar também é conectar.");
     expect(log).toHaveBeenCalledWith(expect.stringContaining("unavailable"));
     log.mockRestore();
   });

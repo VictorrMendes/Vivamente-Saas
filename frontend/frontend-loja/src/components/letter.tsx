@@ -2,6 +2,24 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import styles from "./letter.module.css";
 
+export function Postmark({ className }: { className: string }) {
+  return (
+    <svg className={className} viewBox="0 0 110 50" aria-hidden="true">
+      <circle cx="24" cy="25" r="22" /><circle cx="24" cy="25" r="15" /><path d="M50 14q10-8 20 0t20 0t18 0M50 26q10-8 20 0t20 0t18 0M50 38q10-8 20 0t20 0t18 0" />
+    </svg>
+  );
+}
+
+export function LetterBranch({ className }: { className: string }) {
+  return (
+    <svg className={className} viewBox="0 0 220 220" aria-hidden="true">
+      <path d="M220 0C160 50 120 100 60 190" fill="none" stroke="#6fa892" strokeWidth="5" strokeLinecap="round" />
+      <path fill="#4f8a75" d="M178 36c-40-20-70-4-76 14 26 16 56 12 76-14zM140 80c-42-6-62 18-62 36 30 6 54-6 62-36zM106 124c-36 6-48 32-42 48 28-2 44-20 42-48z" />
+      <path fill="#6fa892" d="M188 30c14 40-4 66-24 70-14-24-6-52 24-70zM148 74c8 40-12 62-32 64-8-24 2-48 32-64z" />
+    </svg>
+  );
+}
+
 type EnvelopeProps = {
   stamp: ReactNode;
   name: string;
@@ -16,9 +34,7 @@ export function Envelope({ stamp, name, line, href, label, className = "" }: Env
   const content = (
     <>
       <span className={`selo ${styles.stamp}`} aria-hidden>{stamp}</span>
-      <svg className={styles.postmark} viewBox="0 0 110 50" aria-hidden="true">
-        <circle cx="24" cy="25" r="22" /><circle cx="24" cy="25" r="15" /><path d="M50 14q10-8 20 0t20 0t18 0M50 26q10-8 20 0t20 0t18 0M50 38q10-8 20 0t20 0t18 0" />
-      </svg>
+      <Postmark className={styles.postmark} />
       <span className={styles.address}><span>Para</span><b>{name}</b><span>{line}</span></span>
     </>
   );
@@ -30,11 +46,7 @@ export function Envelope({ stamp, name, line, href, label, className = "" }: Env
 export function DeskLetter({ side, children }: { side: ReactNode; children: ReactNode }) {
   return (
     <div className={`mesa ${styles.desk}`}>
-      <svg className={styles.branch} viewBox="0 0 220 220" aria-hidden="true">
-        <path d="M220 0C160 50 120 100 60 190" fill="none" stroke="#6fa892" strokeWidth="5" strokeLinecap="round" />
-        <path fill="#4f8a75" d="M178 36c-40-20-70-4-76 14 26 16 56 12 76-14zM140 80c-42-6-62 18-62 36 30 6 54-6 62-36zM106 124c-36 6-48 32-42 48 28-2 44-20 42-48z" />
-        <path fill="#6fa892" d="M188 30c14 40-4 66-24 70-14-24-6-52 24-70zM148 74c8 40-12 62-32 64-8-24 2-48 32-64z" />
-      </svg>
+      <LetterBranch className={styles.branch} />
       <div className={`landing-container ${styles.grid}`}>
         <div className={styles.side}>
           {side}

@@ -17,22 +17,54 @@
 .skyTop { stop-color: var(--sky1); }
 .skyBottom { stop-color: var(--sky2); }
 .sun circle { fill: var(--sun); }
+.sun ellipse { opacity: 0; }
 .cloud { fill: var(--cloud); }
 .weather { opacity: 0; }
 .steam { opacity: .5; }
 .leaves { transform-box: fill-box; transform-origin: 50% 100%; }
 
-.hero[data-mood="ansiedade"] { --sky1: #55607a; --sky2: #8c8598; --sun: #c9c6cf; --cloud: #3e475c; }
-.hero[data-mood="ansiedade"] .cloud { opacity: .9; }
-.hero[data-mood="trabalho"] { --sky1: #101d38; --sky2: #2e3e62; }
+.scene {
+  --ridge: #89a9a3; --mist: #f6e7ca; --lake: #bed5cb; --glow: #ffdb9e; --light: #fff1c9;
+  --far: #73978a; --far-right: #658b7c; --near: #487767; --near-right: #396958; --shore: #29574c;
+}
+.hero[data-mood] .valley, .hero[data-mood] .sun ellipse { opacity: 1; }
+.hero[data-mood="ansiedade"] { --sky1: #6488a8; --sky2: #f6d7b1; --sun: #fff2cf; }
+.hero[data-mood="ansiedade"] .scene {
+  --ridge: #7997a6; --mist: #eadfc9; --lake: #98bbbd; --glow: #ffe6bc;
+  --far: #638692; --far-right: #567c85; --near: #365e69; --near-right: #34616a; --shore: #21434b;
+}
+.hero[data-mood="ansiedade"] .cloud { opacity: .68; }
+.hero[data-mood="ansiedade"] .pines, .hero[data-mood="trabalho"] .pines { opacity: 1; }
+.hero[data-mood="trabalho"] { --sky1: #122342; --sky2: #7577a0; }
+.hero[data-mood="trabalho"] .scene {
+  --ridge: #3b5079; --mist: #8791ad; --lake: #54709a; --light: #d9e5f0;
+  --far: #2c4366; --far-right: #253e60; --near: #152d48; --near-right: #1a324c; --shore: #0d233a;
+}
 .hero[data-mood="trabalho"] .stars { opacity: 1; }
-.hero[data-mood="trabalho"] .cloud { opacity: 0; }
-.hero[data-mood="perda"] { --sky1: #4a6070; --sky2: #7f949b; --sun: #d5dee0; --cloud: #3f5361; }
-.hero[data-mood="perda"] .rain { opacity: .8; }
-.hero[data-mood="perda"] .cloud { opacity: .9; }
-.hero[data-mood="relacoes"] { --sky1: #6b4a72; --sky2: #e58e5b; --sun: #ffd9a0; }
-.hero[data-mood="nsei"] { --sky1: #b9c4c0; --sky2: #d5d8d2; --sun: #f1efe4; }
-.hero[data-mood="nsei"] .fog { opacity: 1; }
+.hero[data-mood="trabalho"] .sun, .hero[data-mood="trabalho"] .cloud { opacity: 0; }
+.hero[data-mood="perda"] { --sky1: #536879; --sky2: #c9d7d6; --sun: #e0ebec; --cloud: #405568; }
+.hero[data-mood="perda"] .scene {
+  --ridge: #627e88; --mist: #c2d4d3; --lake: #94adb5; --glow: #bfd2d8; --light: #cbdde0;
+  --far: #58757e; --far-right: #4c6974; --near: #375764; --near-right: #35535e; --shore: #253f4a;
+}
+.hero[data-mood="perda"] .rain { opacity: .65; }
+.hero[data-mood="perda"] .cloud { opacity: .55; }
+.hero[data-mood="perda"] .sun { opacity: .65; }
+.hero[data-mood="relacoes"] { --sky1: #955c88; --sky2: #ffb16b; --sun: #ffefba; }
+.hero[data-mood="relacoes"] .scene {
+  --ridge: #b36f7d; --mist: #ffba83; --lake: #efa077; --glow: #ffae57; --light: #ffeacf;
+  --far: #985b72; --far-right: #854f69; --near: #693d5b; --near-right: #573451; --shore: #392945;
+}
+.hero[data-mood="relacoes"] .sun { transform: translateY(36px); }
+.hero[data-mood="relacoes"] .pair, .hero[data-mood="relacoes"] .birds { opacity: 1; }
+.hero[data-mood="nsei"] { --sky1: #8198ad; --sky2: #e1e6de; }
+.hero[data-mood="nsei"] .scene {
+  --ridge: #8ca9ab; --mist: #f3eddb; --lake: #a8c9c6; --light: #fff6df;
+  --far: #709494; --far-right: #648687; --near: #406e6b; --near-right: #345e5d; --shore: #234847;
+}
+.hero[data-mood="nsei"] .sun { opacity: 0; }
+.hero[data-mood="nsei"] .cloud, .hero[data-mood="relacoes"] .cloud { opacity: 0; }
+.hero[data-mood="nsei"] .birds, .hero[data-mood="nsei"] .overcast { opacity: 1; }
 
 @media (prefers-color-scheme: dark) {
   :global(:root:not([data-theme="light"])) .hero:not([data-mood]) { --sky1: #25486a; --sky2: #7a6a78; --sun: #f4e9cf; }
@@ -42,38 +74,54 @@
 @media (prefers-reduced-motion: no-preference) {
   .moods button { transition: filter .2s, background .25s, translate .25s; }
   .moods button:hover { translate: 0 -2px; }
-  .skyTop, .skyBottom { transition: stop-color 1.2s; }
-  .sun circle, .cloud { transition: fill 1.2s, opacity 1s; }
-  .weather { transition: opacity 1s; }
+  .hero[data-mood="nsei"] .reply { animation: reply-in .45s ease-out; }
+  .scene stop { transition: stop-color 1.4s ease-in-out; }
+  .weather, .sun, .sun ellipse, .sun circle, .cloud, .valley path, .pines {
+    transition: opacity 1.2s ease-in-out, fill 1.4s ease-in-out, stroke 1.4s ease-in-out, transform 1.4s ease-in-out;
+  }
   .sun { animation: rise 2.2s .2s cubic-bezier(.16, 1, .3, 1) both; }
   .chairLeft { animation: from-left 1.1s .35s cubic-bezier(.16, 1, .3, 1) both; }
   .chairRight { animation: from-right 1.1s .45s cubic-bezier(.16, 1, .3, 1) both; }
-  .cloud { animation: drift 38s linear infinite; }
-  .cloud + .cloud { animation-duration: 55s; animation-delay: -24s; }
-  .hero[data-mood="ansiedade"] .cloud { animation-duration: 7s; }
+  .cloud { animation: drift 16s ease-in-out infinite alternate; }
+  .cloud + .cloud { animation-duration: 22s; animation-delay: -12s; }
+  .birds { animation: glide 10s ease-in-out infinite alternate; }
+  .overcast { transform: translateY(32px); }
+  .hero[data-mood="nsei"] .overcast { transform: translateY(0); }
+  .overcast path { animation: cloudbank 11s ease-in-out infinite alternate; }
+  .overcast path + path { animation-duration: 8s; animation-delay: -4s; }
+  .reflection { animation: shimmer 4s ease-in-out infinite alternate; }
   .steam { opacity: 1; }
   .steam path { opacity: 0; animation: steam 3.2s ease-in-out infinite; }
   .steam path:nth-child(2) { animation-delay: 1s; }
   .steam path:nth-child(3) { animation-delay: 2s; }
   .leaves { animation: sway 6s ease-in-out infinite; }
-  .hero[data-mood="ansiedade"] .leaves { animation-duration: 1.4s; }
-  .rain path { animation: rain .9s linear infinite; }
-  .stars circle { animation: twinkle 2.6s ease-in-out infinite; }
-  .stars circle:nth-child(odd) { animation-delay: 1.3s; }
+  .rain path { animation: rain 2.8s linear infinite; }
+  .stars circle { animation: twinkle 5s ease-in-out infinite; }
+  .stars circle:nth-child(odd) { animation-delay: -2.5s; }
 }
+@keyframes reply-in { from { opacity: 0; translate: 0 6px; } }
 @keyframes from-left { from { opacity: 0; translate: -90px 0; } }
 @keyframes from-right { from { opacity: 0; translate: 90px 0; } }
 @keyframes steam { 0% { opacity: 0; translate: 0 8px; } 40% { opacity: .75; } 100% { opacity: 0; translate: 4px -26px; } }
 @keyframes sway { 50% { rotate: 4deg; } }
-@keyframes drift { from { translate: -320px 0; } to { translate: 320px 0; } }
-@keyframes rain { from { translate: 0 -60px; } to { translate: -18px 60px; } }
-@keyframes twinkle { 50% { opacity: .2; } }
+@keyframes drift { from { translate: -65px 0; } to { translate: 28px 0; } }
+@keyframes glide { from { translate: -9px 3px; } to { translate: 11px -6px; } }
+@keyframes cloudbank { from { translate: -32px 0; } to { translate: 32px 0; } }
+@keyframes shimmer { to { translate: 4px 0; opacity: .56; } }
+@keyframes rain {
+  from { translate: 12px -55px; opacity: 0; }
+  25%, 75% { opacity: .75; }
+  to { translate: -12px 55px; opacity: 0; }
+}
+@keyframes twinkle { 50% { opacity: .4; } }
 @keyframes rise { from { translate: 0 120px; } }
 
+@media (max-width: 1050px) {
+  .reply { min-height: 3.2em; }
+}
 @media (max-width: 767px) {
   .grid { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .scene { order: -1; max-width: 330px; margin: 20px auto 0; }
   .floor { display: none; }
   .copy { padding-block: 24px 40px; }
-  .reply { min-height: 3.2em; }
 }

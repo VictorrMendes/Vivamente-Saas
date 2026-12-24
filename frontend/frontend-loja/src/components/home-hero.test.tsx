@@ -13,16 +13,22 @@ describe("topo da home", () => {
     const storage = vi.spyOn(Storage.prototype, "setItem");
     render(<HomeHero />);
 
-    const loss = screen.getByRole("button", { name: "Uma perda" });
-    fireEvent.click(loss);
-
-    expect(loss.getAttribute("aria-pressed")).toBe("true");
-    expect(screen.getByText("Não existe prazo para sentir. Dá para ir no seu ritmo.")).toBeTruthy();
-    expect(loss.closest("section")?.dataset.mood).toBe("perda");
-
-    fireEvent.click(screen.getByRole("button", { name: "Não sei dizer" }));
-    expect(loss.getAttribute("aria-pressed")).toBe("false");
-    expect(loss.closest("section")?.dataset.mood).toBe("nsei");
+    const scene = screen.getByRole("img", { name: /Duas poltronas/ });
+    const reply = scene.closest("section")?.querySelector('[aria-live="polite"]');
+    expect(reply?.textContent).toBe("");
+    for (const [name, mood] of [
+      ["Não sei dizer", "nsei"],
+      ["Ansiedade", "ansiedade"],
+      ["Cansaço do trabalho", "trabalho"],
+      ["Uma perda", "perda"],
+      ["Relacionamentos", "relacoes"],
+    ]) {
+      fireEvent.click(screen.getByRole("button", { name }));
+      expect(reply?.textContent).toBe(mood === "nsei" ? "Tudo bem não saber. Podemos indicar alguém para começar." : "");
+      expect(screen.getByRole("button", { pressed: true }).textContent).toBe(name);
+      expect(scene.closest("section")?.dataset.mood).toBe(mood);
+      expect(screen.getByRole("img", { name: /Duas poltronas/ })).toBe(scene);
+    }
 
     expect(fetch).not.toHaveBeenCalled();
     expect(storage).not.toHaveBeenCalled();

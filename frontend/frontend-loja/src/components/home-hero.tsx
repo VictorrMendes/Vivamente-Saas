@@ -6,10 +6,10 @@ import { WindowScene } from "./window-scene";
 import styles from "./home-hero.module.css";
 
 const moods = [
-  { id: "ansiedade", label: "Ansiedade", reply: "Quando a cabeça não desliga, conversar ajuda a organizar." },
-  { id: "trabalho", label: "Cansaço do trabalho", reply: "Cansaço que não passa com o fim de semana merece atenção." },
-  { id: "perda", label: "Uma perda", reply: "Não existe prazo para sentir. Dá para ir no seu ritmo." },
-  { id: "relacoes", label: "Relacionamentos", reply: "Vale olhar com calma para o que tem se repetido." },
+  { id: "ansiedade", label: "Ansiedade" },
+  { id: "trabalho", label: "Cansaço do trabalho" },
+  { id: "perda", label: "Uma perda" },
+  { id: "relacoes", label: "Relacionamentos" },
   { id: "nsei", label: "Não sei dizer", reply: "Tudo bem não saber. Podemos indicar alguém para começar." },
 ];
 
