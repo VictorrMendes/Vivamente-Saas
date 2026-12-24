@@ -5,6 +5,7 @@ import requests
 from django.db import transaction
 from django.test import TestCase, override_settings
 from django.utils import timezone
+from rest_framework.test import APIClient
 
 from apps.auth import back_sync
 from apps.auth.models import IdentitySyncOutbox, OauthUser
@@ -235,3 +236,53 @@ class ProcessPendingTests(TestCase):
 
         self.assertEqual(sent, 1)
         mock_put.assert_called_once()
+
+
+@override_settings(
+    BACK_INTERNAL_URL="http://back.local",
+    BACK_INTERNAL_SERVICE_PRIVATE_KEY=TEST_PRIVATE_KEY,
+)
+class ConcurrentIdentityChangeTests(TestCase):
+    """Duas alterações que leram o usuário antes de qualquer uma gravar."""
+
+    def setUp(self):
+        self.user = OauthUser.objects.create(firebase_uid="uid-1", email="a@x.com", role="THERAPIST", active=True)
+
+    def test_each_event_gets_its_own_version_and_the_latest_state(self):
+        first = OauthUser.objects.get(pk=self.user.pk)
+        second = OauthUser.objects.get(pk=self.user.pk)
+
+        with transaction.atomic():
+            first.active = False
+            first.save(update_fields=["active"])
+            back_sync.enqueue_identity_event(first, IdentitySyncOutbox.PUT)
+        with transaction.atomic():
+            second.role = "ADMIN"
+            second.save(update_fields=["role"])
+            row = back_sync.enqueue_identity_event(second, IdentitySyncOutbox.PUT)
+
+        self.assertEqual(row.version, 2)
+        self.assertEqual((row.payload["active"], row.payload["role"]), (False, "ADMIN"))
+        self.assertEqual(second.identity_version, 2)
+
+    def test_role_endpoint_does_not_reactivate_a_user_deactivated_meanwhile(self):
+        admin = OauthUser.objects.create(firebase_uid="admin-1", email="adm@x.com", role="ADMIN")
+
+        def deactivated_by_someone_else_after_the_read(*args, **kwargs):
+            stale = OauthUser.objects.get(pk=self.user.pk)
+            OauthUser.objects.filter(pk=self.user.pk).update(active=False, identity_version=1)
+            return stale
+
+        client = APIClient()
+        client.credentials(HTTP_AUTHORIZATION="Bearer fake-token")
+        with (
+            patch("apps.auth.services.verify_id_token", return_value={"uid": admin.firebase_uid, "vm_2fa": True}),
+            patch("apps.auth.services.set_user_role"),
+            patch("apps.auth.views.users.get_object_or_404", deactivated_by_someone_else_after_the_read),
+        ):
+            response = client.patch(f"/oauth/v1/users/{self.user.firebase_uid}/role", {"role": "ADMIN"}, format="json")
+
+        self.assertEqual(response.status_code, 200)
+        row = IdentitySyncOutbox.objects.get(firebase_uid=self.user.firebase_uid)
+        self.assertEqual((row.version, row.payload["active"], row.payload["role"]), (2, False, "ADMIN"))
+        self.assertFalse(response.data["data"]["active"])

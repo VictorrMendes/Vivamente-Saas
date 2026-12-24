@@ -1692,6 +1692,36 @@
             },
             "description": "Nao rode isso depois de ja ter chamado /complete no mesmo agendamento - vai dar 400 (CANCELLED e COMPLETED nao tem mais transicao)."
           }
+        },
+        {
+          "name": "PATCH /appointments/{id}/no-show (marcar falta)",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{therapist_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PATCH",
+            "url": {
+              "raw": "{{base_url}}/api/v1/appointments/{{appointment_id}}/no-show",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "appointments",
+                "{{appointment_id}}",
+                "no-show"
+              ]
+            },
+            "description": "Registra a falta do paciente (status NO_SHOW). Exige consulta com status CONFIRMED e horario ja iniciado (starts_at <= agora). Mantem horario ocupado e consome sessao do pacote. Desfazer falta via PATCH /appointments/{id}/confirm."
+          }
         }
       ]
     },

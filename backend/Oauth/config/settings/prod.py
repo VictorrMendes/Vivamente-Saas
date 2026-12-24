@@ -22,6 +22,8 @@ _configuration_errors = collect_configuration_errors(
     secret_key=SECRET_KEY,
     firebase_web_api_key=FIREBASE_WEB_API_KEY,
     resend_api_key=RESEND_API_KEY,
+    turnstile_site_key=TURNSTILE_SITE_KEY,
+    turnstile_secret_key=TURNSTILE_SECRET_KEY,
     firebase_credentials_path=FIREBASE_CREDENTIALS_PATH,
 )
 if _configuration_errors:

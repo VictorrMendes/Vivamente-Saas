@@ -14,7 +14,7 @@ from apps.professionals.models import Professional
 
 
 class AppointmentOverlapConcurrencyTests(TransactionTestCase):
-    """A checagem em services.py (_validate_no_overlap) e um SELECT antes do
+    """A checagem em services/rules.py (validate_no_overlap) e um SELECT antes do
     INSERT: sozinha tem uma janela de corrida. Quem garante de verdade e a
     ExclusionConstraint do Postgres (apps/appointments/models.py). Esse teste
     prova que 2 requests simultaneas pro mesmo horario resultam em 1

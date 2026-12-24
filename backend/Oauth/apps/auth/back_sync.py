@@ -19,7 +19,7 @@ from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
-from apps.auth.models import IdentitySyncOutbox
+from apps.auth.models import IdentitySyncOutbox, OauthUser
 from core.request_id import get_request_id
 
 logger = logging.getLogger("identity_sync")
@@ -59,7 +59,7 @@ def _log(event, **fields):
     logger.info(json.dumps({"event": event, **fields}))
 
 
-def enqueue_identity_event(user, event_type, persist_version=True):
+def enqueue_identity_event(user: OauthUser, event_type: str, persist_version: bool = True) -> IdentitySyncOutbox:
     """Persiste o evento na MESMA transacao do chamador (o chamador deve
     envolver a mutacao do OauthUser e esta chamada num unico
     transaction.atomic() - se a persistencia falhar, propaga, pro rollback
@@ -69,25 +69,20 @@ def enqueue_identity_event(user, event_type, persist_version=True):
     O envio HTTP em si e agendado via transaction.on_commit, entao so roda
     depois que a transacao do chamador commitou de verdade - uma falha de
     rede nunca desfaz a operacao de negocio (que ja esta commitada) e nunca
-    segura a transacao aberta durante o round-trip."""
+    segura a transacao aberta durante o round-trip.
 
-    next_version = user.identity_version + 1
-
-    if event_type == IdentitySyncOutbox.PUT:
-        payload = {
-            "email": user.email,
-            "role": user.role,
-            "active": user.active,
-            "version": next_version,
-            "occurred_at": timezone.now().isoformat(),
-        }
-    else:
-        payload = {
-            "version": next_version,
-            "occurred_at": timezone.now().isoformat(),
-        }
+    `user` e relido com a linha travada (e sai daqui atualizado): o objeto do
+    chamador pode ter sido lido antes de outra alteracao, e versao ou conteudo
+    velhos deixariam o Back diferente do Oauth."""
 
     with transaction.atomic():
+        OauthUser.objects.select_for_update().get(pk=user.pk)  # trava ate o commit do chamador
+        user.refresh_from_db()
+        next_version = user.identity_version + 1
+        payload = {"version": next_version, "occurred_at": timezone.now().isoformat()}
+        if event_type == IdentitySyncOutbox.PUT:
+            payload.update(email=user.email, role=user.role, active=user.active)
+
         if persist_version:
             user.identity_version = next_version
             user.save(update_fields=["identity_version"])
@@ -108,8 +103,8 @@ def _try_send(row_id):
     try:
         row = IdentitySyncOutbox.objects.get(id=row_id)
         _send(row)
-    except Exception:
-        logger.exception("identity_sync: falha inesperada ao enviar evento")
+    except Exception as exc:
+        logger.error("identity_sync: falha inesperada error_type=%s", type(exc).__name__)
 
 
 def _due_for_retry(row, now):
@@ -121,6 +116,15 @@ def _due_for_retry(row, now):
 
 
 def _send(row):
+    if row.status != IdentitySyncOutbox.PENDING:
+        return False
+    if settings.IDENTITY_SYNC_TRANSPORT == "sqs":
+        from .identity_queue import publish
+        return publish(row)
+    return _send_http(row)
+
+
+def _send_http(row):
     url = (
         f"{settings.BACK_INTERNAL_URL}"
         f"/api/v1/internal/identity/users/{row.firebase_uid}"

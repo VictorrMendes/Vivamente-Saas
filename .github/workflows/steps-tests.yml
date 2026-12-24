@@ -1,0 +1,40 @@
+name: Steps Tests
+
+# Na main quem chama este workflow é o cd.yml (workflow_call), para não testar duas vezes.
+on:
+  pull_request:
+  push:
+    branches-ignore: [main]
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: steps
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: steps/package-lock.json
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Testes
+        run: npm test
+
+      # Gera o CloudFormation sem publicar: prova que o app CDK sobe, sem precisar de LocalStack.
+      - name: Synth
+        run: npm run synth

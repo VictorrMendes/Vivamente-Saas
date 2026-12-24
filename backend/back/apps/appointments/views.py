@@ -2,8 +2,8 @@ from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import extend_schema, inline_serializer
 from rest_framework import serializers
 from rest_framework.decorators import action
-from rest_framework.permissions import AllowAny
 from rest_framework.exceptions import PermissionDenied, ValidationError
+from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
@@ -11,12 +11,11 @@ from rest_framework.views import APIView
 from apps.accounts.models import User
 from apps.audit.services import log_action
 from apps.professionals.models import Professional
-from config.mixins import ProfessionalScopedQuerysetMixin
 from config.responses import envelope
-from config.viewsets import EnvelopeModelViewSet
+from config.viewsets import ProfessionalResourceViewSet, RoleSerializers
 
-from . import services
-from . import confirmation
+from . import confirmation, services
+from .filters import AppointmentFilter
 from .models import Appointment, AvailabilitySlot
 from .serializers import (
     AppointmentSelfWriteSerializer,
@@ -28,30 +27,22 @@ from .serializers import (
 )
 
 
-class AvailabilitySlotViewSet(ProfessionalScopedQuerysetMixin, EnvelopeModelViewSet):
+class AvailabilitySlotViewSet(ProfessionalResourceViewSet):
     queryset = AvailabilitySlot.objects.select_related("professional")
+    role_serializers = RoleSerializers(
+        read=AvailabilitySlotSerializer,
+        admin_write=AvailabilitySlotWriteSerializer,
+        owner_write=AvailabilitySlotSelfWriteSerializer,
+    )
+    audit_resource = "availability_slot"
     filterset_fields = ["professional", "is_blocked"]
     ordering_fields = ["starts_at"]
 
-    def get_serializer_class(self):
-        if self.action in ("list", "retrieve"):
-            return AvailabilitySlotSerializer
-        if getattr(self, "swagger_fake_view", False):
-            return AvailabilitySlotWriteSerializer
-        if self.request.user.role != User.ADMIN:
-            return AvailabilitySlotSelfWriteSerializer
-        return AvailabilitySlotWriteSerializer
-
-    def perform_create(self, serializer):
+    def create_record(self, serializer):
         services.create_availability_slot(self.request.user, serializer)
-        log_action(self.request.user, "create", "availability_slot", serializer.instance.id)
-
-    def perform_destroy(self, instance):
-        log_action(self.request.user, "delete", "availability_slot", instance.id)
-        instance.delete()
 
 
-class AppointmentViewSet(ProfessionalScopedQuerysetMixin, EnvelopeModelViewSet):
+class AppointmentViewSet(ProfessionalResourceViewSet):
     """Agenda interna. Filtros: professional e client (IDs), status.
 
     Use ordering=starts_at ou ordering=-starts_at. Os filtros restringem
@@ -59,24 +50,23 @@ class AppointmentViewSet(ProfessionalScopedQuerysetMixin, EnvelopeModelViewSet):
     professional_id e client_id nao sao aliases de filtros.
     """
     queryset = Appointment.objects.select_related("professional", "client", "service")
-    filterset_fields = ["status", "professional", "client"]
+    role_serializers = RoleSerializers(
+        read=AppointmentSerializer, admin_write=AppointmentWriteSerializer, owner_write=AppointmentSelfWriteSerializer
+    )
+    audit_resource = "appointment"
+    filterset_class = AppointmentFilter
     ordering_fields = ["starts_at", "status"]
 
-    def get_serializer_class(self):
-        if self.action in ("list", "retrieve"):
-            return AppointmentSerializer
-        if getattr(self, "swagger_fake_view", False):
-            return AppointmentWriteSerializer
-        if self.request.user.role != User.ADMIN:
-            return AppointmentSelfWriteSerializer
-        return AppointmentWriteSerializer
+    def create_record(self, serializer):
+        services.create_appointment(self.request.user, serializer)
 
     def perform_create(self, serializer):
-        services.create_appointment(self.request.user, serializer)
+        # Uma recorrência cria várias consultas de uma vez: cada uma entra no log de auditoria.
+        self.create_record(serializer)
         for appointment in serializer.series:
-            log_action(self.request.user, "create", "appointment", appointment.id)
+            self.audit("create", appointment.id)
 
-    def perform_update(self, serializer):
+    def update_record(self, serializer):
         services.update_appointment(serializer)
 
     @extend_schema(request=None, responses=AppointmentSerializer)
@@ -89,6 +79,12 @@ class AppointmentViewSet(ProfessionalScopedQuerysetMixin, EnvelopeModelViewSet):
     def reopen(self, request, pk=None):
         """Volta a consulta (confirmada, cancelada ou recusada) para pendente."""
         return self._transition(request, Appointment.PENDING)
+
+    @extend_schema(request=None, responses=AppointmentSerializer)
+    @action(detail=True, methods=["patch"], url_path="no-show")
+    def no_show(self, request, pk=None):
+        """Registra a falta do paciente (consulta confirmada, já no horário). Consome a sessão do pacote."""
+        return self._transition(request, Appointment.NO_SHOW)
 
     @extend_schema(request=None, responses=AppointmentSerializer)
     @action(detail=True, methods=["patch"])

@@ -28,6 +28,10 @@ export function PageMotion({ children }: { children: ReactNode }) {
         entries.forEach((entry) => {
           if (!entry.isIntersecting) return;
           observer?.unobserve(entry.target);
+          if (entry.target.getAttribute("data-reveal") === "letter") {
+            entry.target.classList.add("letter-open");
+            return;
+          }
           if (typeof entry.target.animate !== "function") return;
           // Web Animations leaves React's streamed/hydrating attributes untouched.
           const animation = entry.target.animate([

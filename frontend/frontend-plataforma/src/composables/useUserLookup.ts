@@ -5,7 +5,8 @@ import type { PaginatedEnvelope } from '@/types/api';
 // Contrato de GET /api/v1/users (apps/accounts/serializers.py::UserSerializer,
 // ADMIN-only) — não confundir com o Professional: esse é o User local (conta
 // de acesso), usado aqui só pra achar o id numérico a informar em "user" na
-// criação de um Professional.
+// criação de um Professional. Só contas ativas de terapeuta: o Back recusa ADMIN e inativo
+// (ProfessionalWriteSerializer.validate_user).
 export interface UserLookupResult {
   id: number;
   email: string;
@@ -37,7 +38,7 @@ export function useUserLookup() {
     loading.value = true;
     try {
       const res = await backApi<PaginatedEnvelope<UserLookupResult>>(
-        `/api/v1/users?search=${encodeURIComponent(email)}&per_page=10`,
+        `/api/v1/users?search=${encodeURIComponent(email)}&role=THERAPIST&active=true&per_page=10`,
       );
       if (current === version) results.value = res.data;
     } catch {

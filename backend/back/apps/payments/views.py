@@ -9,10 +9,9 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 
 from apps.accounts.models import User
-from apps.audit.services import log_action
-from config.mixins import ProfessionalScopedQuerysetMixin, resolve_own_professional_or_403
+from config.mixins import resolve_own_professional_or_403
 from config.responses import envelope
-from config.viewsets import EnvelopeModelViewSet
+from config.viewsets import ProfessionalResourceViewSet, RoleSerializers
 
 from . import services
 from .models import Payment
@@ -31,31 +30,21 @@ _BALANCE_RESPONSE = inline_serializer(
 )
 
 
-class PaymentViewSet(ProfessionalScopedQuerysetMixin, EnvelopeModelViewSet):
+class PaymentViewSet(ProfessionalResourceViewSet):
     queryset = Payment.objects.select_related("professional", "client", "appointment")
+    role_serializers = RoleSerializers(
+        read=PaymentSerializer, admin_write=PaymentWriteSerializer, owner_write=PaymentSelfWriteSerializer
+    )
+    audit_resource = "payment"
+    read_actions = ("list", "retrieve", "balance")
     filterset_fields = ["client", "status"]
     ordering_fields = ["created_at", "due_date"]
 
-    def get_serializer_class(self):
-        if self.action in ("list", "retrieve", "balance"):
-            return PaymentSerializer
-        if getattr(self, "swagger_fake_view", False):
-            return PaymentWriteSerializer
-        if self.request.user.role != User.ADMIN:
-            return PaymentSelfWriteSerializer
-        return PaymentWriteSerializer
-
-    def perform_create(self, serializer):
+    def create_record(self, serializer):
         services.create_payment(self.request.user, serializer)
-        log_action(self.request.user, "create", "payment", serializer.instance.id)
 
-    def perform_update(self, serializer):
+    def update_record(self, serializer):
         services.update_payment(serializer)
-        log_action(self.request.user, "update", "payment", serializer.instance.id)
-
-    def perform_destroy(self, instance):
-        log_action(self.request.user, "delete", "payment", instance.id)
-        instance.delete()
 
     @extend_schema(responses=_BALANCE_RESPONSE)
     @action(detail=False, methods=["get"])

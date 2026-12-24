@@ -1,6 +1,7 @@
 from rest_framework import serializers
 
 from config.limits import DESCRIPTION_MAX
+from config.serializers import OwnerWriteMixin
 
 from .models import Service
 
@@ -38,9 +39,5 @@ class ServiceWriteSerializer(serializers.ModelSerializer):
         extra_kwargs = {"description": {"max_length": DESCRIPTION_MAX}}
 
 
-class ServiceSelfWriteSerializer(ServiceWriteSerializer):
-    """Terapeuta gerencia os proprios servicos; `professional` e sempre o
-    dele (definido na view), campo fica visivel na resposta mas read-only."""
-
-    class Meta(ServiceWriteSerializer.Meta):
-        read_only_fields = ServiceWriteSerializer.Meta.read_only_fields + ["professional"]
+class ServiceSelfWriteSerializer(OwnerWriteMixin, ServiceWriteSerializer):
+    pass

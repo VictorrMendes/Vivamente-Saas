@@ -1,6 +1,8 @@
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
+from config.limits import BIO_MAX
+
 from apps.professionals.models import Professional, Specialty
 from apps.professionals.serializers import SpecialtySerializer
 from apps.services.models import Service
@@ -13,7 +15,7 @@ class PublicServiceSerializer(serializers.ModelSerializer):
 
 
 class PublicProfessionalSerializer(serializers.ModelSerializer):
-    """Somente o que pode aparecer na pagina publica /[slug] (docs/back.md secao 7):
+    """Somente o que pode aparecer na pagina publica /[slug]:
     nunca telefone pessoal, agenda interna ou dados de clientes."""
 
     specialties = SpecialtySerializer(many=True, read_only=True)
@@ -21,7 +23,7 @@ class PublicProfessionalSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Professional
-        fields = ["slug", "full_name", "bio", "photo_url", "registration", "specialties", "services"]
+        fields = ["slug", "full_name", "bio", "photo_url", "avatar", "registration", "specialties", "services"]
         read_only_fields = fields
 
     @extend_schema_field(PublicServiceSerializer(many=True))
@@ -41,7 +43,7 @@ class PublicProfessionalListSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Professional
-        fields = ["slug", "full_name", "bio", "photo_url", "registration", "specialties"]
+        fields = ["slug", "full_name", "bio", "photo_url", "avatar", "registration", "specialties"]
         read_only_fields = fields
 
 
@@ -52,4 +54,5 @@ class PublicProfileUpdateSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Professional
-        fields = ["bio", "photo_url", "registration", "is_public", "specialty_ids"]
+        fields = ["bio", "photo_url", "avatar", "registration", "is_public", "specialty_ids"]
+        extra_kwargs = {"bio": {"max_length": BIO_MAX}}

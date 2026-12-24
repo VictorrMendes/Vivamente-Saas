@@ -1,6 +1,14 @@
 name: Backend Tests
 
-on: [push, pull_request]
+# Na main quem chama este workflow é o cd.yml (workflow_call), para não testar duas vezes.
+on:
+  pull_request:
+  push:
+    branches-ignore: [main]
+  workflow_call:
+
+permissions:
+  contents: read
 
 jobs:
   test:
@@ -49,5 +57,18 @@ jobs:
       - name: Django check
         run: python manage.py check
 
+      - name: Migrations em dia
+        run: python manage.py makemigrations --check --dry-run
+
+      - name: Check de producao
+        env:
+          DJANGO_SETTINGS_MODULE: config.settings.prod
+          DJANGO_SECRET_KEY: ci-only-not-a-secret-0123456789abcdefghijklmnopqrstuvwxyz
+          ALLOWED_HOSTS: api.example.invalid
+        run: python manage.py check --deploy --fail-level WARNING
+
       - name: Rodar testes
         run: python manage.py test apps tests
+
+      - name: Build da imagem
+        run: docker build -t vivamente-back:ci .

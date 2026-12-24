@@ -38,3 +38,12 @@ def send_password_reset_email(to_email, link):
         "Redefinição de senha - VivaMente",
         f'<p>Clique para redefinir sua senha: <a href="{link}">{link}</a></p>',
     )
+
+
+def send_login_code(to_email: str, code: str) -> None:
+    _send(
+        to_email,
+        "Seu código de acesso - VivaMente",
+        f'<p>Seu código de acesso à VivaMente é:</p><p style="font-size:24px"><strong>{code}</strong></p>'
+        "<p>Ele vale 10 minutos. Se não foi você que tentou entrar, troque sua senha.</p>",
+    )

@@ -1,0 +1,99 @@
+name: CD
+
+# Na main e em tags v*: roda toda a CI e, se tudo passar, publica as imagens no GHCR.
+# O deploy em servidor ainda não existe: depende de escolher a hospedagem (docs/producao).
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cd-${{ github.ref }}
+
+jobs:
+  back:
+    uses: ./.github/workflows/backend-tests.yml
+  oauth:
+    uses: ./.github/workflows/oauth-tests.yml
+  loja:
+    uses: ./.github/workflows/frontend-loja-tests.yml
+  plataforma:
+    uses: ./.github/workflows/frontend-plataforma-tests.yml
+  steps-cdk:
+    uses: ./.github/workflows/steps-tests.yml
+
+  imagens:
+    needs: [back, oauth, loja, plataforma, steps-cdk]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      matrix:
+        include:
+          - app: back
+            context: backend/back
+          - app: oauth
+            context: backend/Oauth
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository }}-${{ matrix.app }}
+          tags: |
+            type=sha
+            type=ref,event=branch
+            type=semver,pattern={{version}}
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=${{ matrix.app }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.app }}
+
+  # A Plataforma grava as URLs no build: só gera o pacote quando as variáveis do
+  # repositório (Settings > Secrets and variables > Actions > Variables) existirem.
+  plataforma-dist:
+    needs: [back, oauth, loja, plataforma, steps-cdk]
+    if: vars.VITE_BACK_API_URL != '' && vars.VITE_OAUTH_API_URL != ''
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend/frontend-plataforma
+    env:
+      VITE_BACK_API_URL: ${{ vars.VITE_BACK_API_URL }}
+      VITE_OAUTH_API_URL: ${{ vars.VITE_OAUTH_API_URL }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/frontend-plataforma/package-lock.json
+
+      - run: npm ci
+
+      - run: npm run build
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: plataforma-dist
+          path: frontend/frontend-plataforma/dist
+          if-no-files-found: error

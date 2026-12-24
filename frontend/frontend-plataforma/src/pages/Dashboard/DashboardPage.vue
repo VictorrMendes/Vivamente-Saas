@@ -1,25 +1,26 @@
 <script setup lang="ts">
-import { computed, onMounted } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import { CalendarDays, LayoutDashboard, UserPlus, Users, TrendingUp, Wallet, PackageX } from '@lucide/vue';
 import { useDashboard } from '@/composables/useDashboard';
-import { useAppointments } from '@/composables/useAppointments';
+import { fetchAppointmentsBetween } from '@/composables/useAppointments';
+import { useLoadState } from '@/composables/useRequestState';
 import { usePackages } from '@/composables/usePackages';
 import { useServices } from '@/composables/useServices';
 import { useClientOptions } from '@/composables/useClientOptions';
-import { formatDateTime, formatTime, toDateOnly } from '@/lib/datetime';
+import { toDateOnly } from '@/lib/datetime';
 import { formatCurrency } from '@/lib/currency';
-import { APPOINTMENT_STATUS_LABEL, APPOINTMENT_STATUS_VARIANT } from '@/constants/appointmentStatus';
 import { APPOINTMENT_MODALITY_LABEL } from '@/constants/appointmentModality';
 import type { Appointment } from '@/types/appointment';
-import Badge from '@/components/ui/Badge.vue';
+import AppointmentKanban from '@/components/dashboard/AppointmentKanban.vue';
+import AppointmentModal from '@/components/dashboard/AppointmentModal.vue';
 import Button from '@/components/ui/Button.vue';
 import MetricCard from '@/components/dashboard/MetricCard.vue';
-import RecentActivity from '@/components/dashboard/RecentActivity.vue';
 import Skeleton from '@/components/ui/Skeleton.vue';
 import ModuleBanner from '@/components/layout/ModuleBanner.vue';
 
 const { metrics, showLoading, error, load } = useDashboard();
-const { appointments, showLoading: appointmentsShowLoading, error: appointmentsError, load: loadAppointments } = useAppointments();
+const appointments = ref<Appointment[]>([]);
+const { showLoading: appointmentsShowLoading, error: appointmentsError, run: runAppointments } = useLoadState();
 const { services, load: loadServices } = useServices();
 const { packages, showLoading: packagesShowLoading, error: packagesError, load: loadPackages } = usePackages();
 const { clientName, load: loadClients } = useClientOptions();
@@ -33,13 +34,22 @@ function appointmentDetail(appt: Appointment) {
   return appt.modality ? APPOINTMENT_MODALITY_LABEL[appt.modality] : 'Sem detalhes';
 }
 
-const todayDate = new Date();
-const today = toDateOnly(todayDate);
-const todayAppointments = computed(() =>
-  appointments.value
-    .filter((a) => toDateOnly(new Date(a.startsAt)) === today && a.status !== 'CANCELLED')
-    .sort((a, b) => a.startsAt.localeCompare(b.startsAt)),
-);
+const now = new Date();
+const weekStart = ref(new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7)));
+
+const loadedWeek = ref<Date | null>(null);
+function loadAppointments() {
+  const from = weekStart.value;
+  const to = new Date(from.getFullYear(), from.getMonth(), from.getDate() + 6);
+  runAppointments(
+    () => fetchAppointmentsBetween(toDateOnly(from), toDateOnly(to)),
+    (data) => { appointments.value = data; loadedWeek.value = from; },
+    'Não foi possível carregar os atendimentos.',
+  );
+}
+watch(weekStart, loadAppointments);
+const weekPending = computed(() => loadedWeek.value !== weekStart.value || appointmentsError.value !== null);
+const selected = ref<Appointment | null>(null);
 
 const lowPackages = computed(() =>
   packages.value.filter((p) => p.status === 'ACTIVE' && p.remainingSessions <= 1),
@@ -48,7 +58,7 @@ const lowPackages = computed(() =>
 onMounted(() => {
   load();
   loadClients();
-  loadAppointments({ year: todayDate.getFullYear(), month: todayDate.getMonth() + 1 });
+  loadAppointments();
   loadServices();
   loadPackages({ perPage: 100 });
 });
@@ -59,7 +69,7 @@ onMounted(() => {
     <ModuleBanner
       :icon="LayoutDashboard"
       title="Dashboard"
-      subtitle="Visão geral do dia: leads novos, agendamentos e atividades recentes."
+      subtitle="Visão geral do dia: leads novos e agendamentos."
     />
 
     <div class="mt-4 flex flex-wrap gap-2">
@@ -72,11 +82,12 @@ onMounted(() => {
       {{ error }}
     </p>
 
-    <div v-else-if="showLoading" class="mt-6 grid grid-cols-2 gap-4 lg:grid-cols-4" aria-busy="true">
+    <!-- Esqueleto e erro só tomam a tela na primeira carga: recarregar não pode desmontar o modal aberto. -->
+    <div v-if="showLoading && !metrics" class="mt-6 grid grid-cols-2 gap-4 lg:grid-cols-4" aria-busy="true">
       <Skeleton v-for="n in 4" :key="n" variant="card" />
     </div>
 
-    <template v-else-if="metrics">
+    <template v-if="metrics">
       <div class="mt-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
         <MetricCard label="Leads novos" :value="metrics.newLeads" :icon="UserPlus" to="/leads" />
         <MetricCard label="Clientes ativos" :value="metrics.activeClients" :icon="Users" to="/clientes" />
@@ -117,51 +128,18 @@ onMounted(() => {
         </ul>
       </div>
 
-      <div class="mt-6 grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <div class="rounded-lg border border-border bg-surface p-4">
-          <h2 class="mb-3 font-display text-h6 text-text">Agenda de hoje</h2>
-          <p v-if="appointmentsError" role="alert" class="text-body-sm text-error">{{ appointmentsError }}</p>
-          <Skeleton v-else-if="appointmentsShowLoading" variant="card" />
-          <p v-else-if="todayAppointments.length === 0" class="text-body-sm text-text-muted">Nenhum atendimento hoje.</p>
-          <ul v-else class="space-y-3">
-            <li v-for="appt in todayAppointments" :key="appt.id" class="flex items-center justify-between gap-4 text-body-sm">
-              <RouterLink :to="`/clientes/${appt.client}`" class="min-w-0 text-text hover:underline">
-                <span class="block truncate">{{ clientName(appt.client) }} — {{ appointmentDetail(appt) }}</span>
-              </RouterLink>
-              <div class="flex shrink-0 items-center gap-2">
-                <Badge :variant="APPOINTMENT_STATUS_VARIANT[appt.status]" size="sm">
-                  {{ APPOINTMENT_STATUS_LABEL[appt.status] }}
-                </Badge>
-                <span class="text-caption text-text-muted">{{ formatTime(appt.startsAt) }}</span>
-              </div>
-            </li>
-          </ul>
-        </div>
-
-        <div class="rounded-lg border border-border bg-surface p-4">
-          <h2 class="mb-3 font-display text-h6 text-text">Próximos atendimentos</h2>
-          <p v-if="metrics.upcomingAppointments.length === 0" class="text-body-sm text-text-muted">
-            Nenhum atendimento agendado.
-          </p>
-          <ul v-else class="space-y-3">
-            <li
-              v-for="appt in metrics.upcomingAppointments"
-              :key="appt.id"
-              class="flex items-center justify-between gap-4 text-body-sm"
-            >
-              <RouterLink :to="`/clientes/${appt.client}`" class="text-text hover:underline">{{ clientName(appt.client) }}</RouterLink>
-              <div class="flex shrink-0 items-center gap-2">
-                <Badge :variant="APPOINTMENT_STATUS_VARIANT[appt.status]" size="sm">
-                  {{ APPOINTMENT_STATUS_LABEL[appt.status] }}
-                </Badge>
-                <span class="text-caption text-text-muted">{{ formatDateTime(appt.startsAt) }}</span>
-              </div>
-            </li>
-          </ul>
-        </div>
+      <div class="mt-6" :aria-busy="appointmentsShowLoading">
+        <p v-if="appointmentsError" role="alert" class="mb-2 text-body-sm text-error">{{ appointmentsError }}</p>
+        <AppointmentKanban v-model:week-start="weekStart" :appointments="appointments" :client-name="clientName" :detail-of="appointmentDetail" :pending="weekPending" @select="selected = $event" />
       </div>
-
-      <RecentActivity class="mt-6" :items="metrics.recentActivity" />
+      <AppointmentModal
+        v-if="selected"
+        :appointment="selected"
+        :client-name="clientName(selected.client)"
+        :detail="appointmentDetail(selected)"
+        @close="selected = null"
+        @changed="loadAppointments(); load()"
+      />
     </template>
   </div>
 </template>

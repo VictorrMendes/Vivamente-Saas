@@ -3,7 +3,7 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { createMemoryHistory, createRouter } from 'vue-router';
 import InstitucionalPage from './InstitucionalPage.vue';
-import { useAuthStore } from '@/stores/auth';
+import { mockLogin } from '@/test/mockLogin';
 
 function buildRouter() {
   return createRouter({
@@ -52,7 +52,7 @@ describe('InstitucionalPage — estado encerrado (terminal) na fila', () => {
 
   it('não oferece encaminhar para paciente encerrado, e mostra indicador em vez de botões', async () => {
     setActivePinia(createPinia());
-    useAuthStore().mockLogin('ADMIN');
+    mockLogin('ADMIN');
     vi.stubGlobal('fetch', stubFetch());
     const router = buildRouter();
     router.push('/institucional');
@@ -67,7 +67,7 @@ describe('InstitucionalPage — estado encerrado (terminal) na fila', () => {
 
   it('não oferece botões de ação para interesse de terapeuta encerrado', async () => {
     setActivePinia(createPinia());
-    useAuthStore().mockLogin('ADMIN');
+    mockLogin('ADMIN');
     vi.stubGlobal('fetch', stubFetch());
     const router = buildRouter();
     router.push('/institucional');
@@ -124,7 +124,7 @@ describe('InstitucionalPage — criar conta de acesso a partir de um interesse d
 
   it('cria a conta, envia e-mail de senha e mostra o link pra criar o perfil profissional', async () => {
     setActivePinia(createPinia());
-    useAuthStore().mockLogin('ADMIN');
+    mockLogin('ADMIN');
     const calls = { users: 0, forgot: 0, status: 0 };
     vi.stubGlobal('fetch', stubOnboardingFetch(calls));
     const router = buildRouter();
@@ -151,7 +151,7 @@ describe('InstitucionalPage — criar conta de acesso a partir de um interesse d
 
   it('mostra falha de e-mail e permite reenviar sem recriar a conta', async () => {
     setActivePinia(createPinia());
-    useAuthStore().mockLogin('ADMIN');
+    mockLogin('ADMIN');
     const calls = { users: 0, forgot: 0, status: 0 };
     vi.stubGlobal('fetch', stubOnboardingFetch(calls, true));
     const router = buildRouter();
@@ -173,7 +173,7 @@ describe('InstitucionalPage — criar conta de acesso a partir de um interesse d
 
   it('retoma uma conta existente na tela sem criar outra nem prometer envio anterior', async () => {
     setActivePinia(createPinia());
-    useAuthStore().mockLogin('ADMIN');
+    mockLogin('ADMIN');
     const calls = { users: 0, forgot: 0, status: 0 };
     vi.stubGlobal('fetch', stubOnboardingFetch(calls));
     const router = buildRouter();

@@ -3,8 +3,8 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { createMemoryHistory, createRouter } from 'vue-router';
 import PacotesPage from './PacotesPage.vue';
-import { useAuthStore } from '@/stores/auth';
 import { useToast } from '@/composables/useToast';
+import { mockLogin } from '@/test/mockLogin';
 
 const json = (body: unknown) => new Response(JSON.stringify(body));
 const page = (data: unknown[]) => ({ data, pagination: { page: 1, per_page: 100, total: data.length, total_pages: 1 } });
@@ -12,7 +12,7 @@ const plan = { id: 7, professional: 1, service: null, name: 'Plano 4 sessões', 
 
 async function render() {
   setActivePinia(createPinia());
-  useAuthStore().mockLogin('THERAPIST');
+  mockLogin('THERAPIST');
   const calls: { url: string; method?: string; body?: Record<string, unknown> }[] = [];
   vi.stubGlobal('fetch', vi.fn((url: string, init?: RequestInit) => {
     calls.push({ url, method: init?.method, body: init?.body ? JSON.parse(init.body as string) : undefined });
@@ -68,5 +68,32 @@ describe('PacotesPage — catálogo de pacotes', () => {
     await wrapper.find('form').trigger('submit.prevent');
     expect(wrapper.text()).toContain('Informe o nome do pacote.');
     expect(calls.some((c) => c.method === 'PATCH')).toBe(false);
+  });
+});
+
+describe('PacotesPage — nome do serviço do pacote', () => {
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  async function renderWithServices(services: (url: string) => Promise<Response>) {
+    setActivePinia(createPinia());
+    mockLogin('THERAPIST');
+    vi.stubGlobal('fetch', vi.fn((url: string) => (url.includes('/services')
+      ? services(url) : Promise.resolve(json(page([{ ...plan, service: 3 }]))))));
+    const wrapper = mount(PacotesPage);
+    await flushPromises();
+    return wrapper;
+  }
+
+  it('serviços ainda carregando ou com falha: não mostra "Serviço removido"', async () => {
+    expect((await renderWithServices(() => new Promise(() => {}))).text()).not.toContain('Serviço removido');
+    expect((await renderWithServices(() => Promise.reject(new TypeError('offline')))).text()).not.toContain('Serviço removido');
+  });
+
+  it('acha o nome do serviço mesmo além da 1ª página', async () => {
+    const wrapper = await renderWithServices((url) => Promise.resolve(json({
+      data: url.includes('page=2') ? [{ id: 3, name: 'Psicoterapia', price: '150.00' }] : [{ id: 1, name: 'Outro', price: '1.00' }],
+      pagination: { page: url.includes('page=2') ? 2 : 1, per_page: 100, total: 101, total_pages: 2 },
+    })));
+    expect(wrapper.text()).toContain('Psicoterapia');
   });
 });

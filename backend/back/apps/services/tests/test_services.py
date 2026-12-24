@@ -78,3 +78,13 @@ class ServiceIsolationTests(AuthenticatedAPITestCase):
         self.login(self.therapist_a)
         response = self.client.delete(f"/api/v1/services/{self.service_b.id}")
         self.assertEqual(response.status_code, 404)
+
+    def test_negative_price_is_refused(self):
+        self.login(self.therapist_a)
+        response = self.client.post(
+            "/api/v1/services",
+            {"name": "Errado", "duration_minutes": 50, "modality": "ONLINE", "price": "-1"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("price", response.content.decode())

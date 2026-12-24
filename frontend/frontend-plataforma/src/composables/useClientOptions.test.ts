@@ -1,14 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
-import { useAuthStore } from '@/stores/auth';
 import { useClientOptions } from './useClientOptions';
+import { mockLogin } from '@/test/mockLogin';
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 
 describe('useClientOptions — seletores de cliente não truncam além da 1ª página', () => {
   beforeEach(() => {
     setActivePinia(createPinia());
-    useAuthStore().mockLogin('THERAPIST');
+    mockLogin('THERAPIST');
   });
   afterEach(() => vi.unstubAllGlobals());
 

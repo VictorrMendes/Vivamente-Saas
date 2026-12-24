@@ -1,12 +1,16 @@
 <script setup lang="ts">
 import { LIMITS } from '@/lib/fieldLimits';
-import { onMounted, reactive, ref } from 'vue';
+import { reactive, ref } from 'vue';
 import { RouterLink, useRoute, useRouter } from 'vue-router';
 import { useAuthStore } from '@/stores/auth';
 import { ApiError } from '@/services/api/errors';
 import { safeLoginRedirect } from '@/router/redirect';
 import Button from '@/components/ui/Button.vue';
-import type { UserRole } from '@/types/auth';
+import LoginCodeModal from './LoginCodeModal.vue';
+import TurnstileWidget from '@/components/ui/TurnstileWidget.vue';
+import { useCaptcha } from '@/composables/useCaptcha';
+import { captchaSiteKeyOf } from '@/services/api/oauth';
+import { inputClass, labelClass } from '@/constants/formClasses';
 
 const auth = useAuthStore();
 const router = useRouter();
@@ -15,50 +19,90 @@ const route = useRoute();
 const form = reactive({ email: '', password: '' });
 const loading = ref(false);
 const error = ref<string | null>(null);
+const {
+  siteKey: captchaSiteKey, token: captchaToken, round: captchaRound, pending: captchaPending, attempt,
+} = useCaptcha();
 
-// Import dinâmico atrás de `if (import.meta.env.DEV)` — o Vite elimina o
-// módulo inteiro (e as senhas de teste) do bundle de produção. Carregado uma
-// vez no mount (não no submit) pra não atrasar o login normal esperando essa
-// promise: se ainda não resolveu quando o usuário envia o form, o atalho
-// simplesmente não se aplica e cai direto no login de verdade.
-const devAccounts = ref<Record<string, { password: string; role: UserRole }> | null>(null);
-const devHint = ref<string[] | null>(null);
-onMounted(() => {
-  if (import.meta.env.DEV) {
-    import('@/dev/devAccounts').then(({ DEV_ACCOUNTS }) => {
-      devAccounts.value = DEV_ACCOUNTS;
-      devHint.value = Object.entries(DEV_ACCOUNTS).map(
-        ([email, { password, role }]) => `${email} / ${password} — ${role}`,
-      );
-    });
-  }
-});
+// Segunda etapa: existe desafio = o modal do código está aberto.
+const challengeId = ref<string | null>(null);
+const codeBusy = ref(false);
+const codeError = ref<string | null>(null);
+const codeNotice = ref<string | null>(null);
 
 function goToRedirect() {
   return router.replace(safeLoginRedirect(route.query.redirect));
 }
 
+function messageFor(err: unknown): string {
+  return err instanceof ApiError ? err.message : 'Não foi possível entrar. Tente novamente.';
+}
+
 async function handleSubmit() {
-  if (loading.value) return;
+  if (loading.value || captchaPending.value) return;
   error.value = null;
   loading.value = true;
   try {
-    const devAccount = devAccounts.value?.[form.email];
-    if (devAccount && devAccount.password === form.password) {
-      // loginWithDevBackdoor (não mockLogin) - autentica de verdade contra o
-      // Back real via backdoor de dev, pra funcionar com dados reais sem
-      // precisar do Firebase. mockLogin fica reservado pros testes.
-      await auth.loginWithDevBackdoor(devAccount.role);
+    const challenge = await attempt((captcha) => auth.login(form.email, form.password, captcha));
+    if (!challenge) {
       await goToRedirect();
       return;
     }
-    await auth.login(form.email, form.password);
-    await goToRedirect();
+    codeError.value = null;
+    codeNotice.value = null;
+    challengeId.value = challenge.challengeId;
   } catch (err) {
-    error.value = err instanceof ApiError ? err.message : 'Não foi possível entrar. Tente novamente.';
+    error.value = messageFor(err);
   } finally {
     loading.value = false;
   }
+}
+
+async function runCodeStep(step: () => Promise<void>) {
+  if (codeBusy.value) return;
+  codeBusy.value = true;
+  codeError.value = null;
+  codeNotice.value = null;
+  try {
+    await step();
+  } catch (err) {
+    codeError.value = messageFor(err);
+  } finally {
+    codeBusy.value = false;
+  }
+}
+
+function confirmCode(code: string) {
+  return runCodeStep(async () => {
+    if (!challengeId.value) return;
+    await auth.verifyLoginCode(challengeId.value, code);
+    challengeId.value = null;
+    await goToRedirect();
+  });
+}
+
+function resendCode() {
+  return runCodeStep(async () => {
+    try {
+      const challenge = await attempt((captcha) => auth.login(form.email, form.password, captcha));
+      if (!challenge) {
+        await goToRedirect();
+        return;
+      }
+      challengeId.value = challenge.challengeId;
+      codeNotice.value = 'Enviamos um novo código.';
+    } catch (err) {
+      if (!captchaSiteKeyOf(err)) throw err;
+      // O widget fica no formulário, fora do modal: fecha o modal e pede lá.
+      cancelCode();
+      error.value = messageFor(err);
+    }
+  });
+}
+
+function cancelCode() {
+  challengeId.value = null;
+  // Se o código ainda está sendo conferido, a resposta que chegar depois não abre sessão.
+  auth.clearSession();
 }
 </script>
 
@@ -91,7 +135,7 @@ async function handleSubmit() {
 
       <form class="space-y-4" :aria-busy="loading" @submit.prevent="handleSubmit">
         <div>
-          <label for="email" class="mb-1 block text-label uppercase tracking-label text-text-muted">E-mail</label>
+          <label for="email" :class="labelClass">E-mail</label>
           <input
             :maxlength="LIMITS.email"
             id="email"
@@ -100,11 +144,11 @@ async function handleSubmit() {
             autocomplete="username"
             required
             :aria-describedby="error ? 'login-error' : undefined"
-            class="h-10 w-full rounded-md border border-border bg-surface px-3 text-body text-text focus-visible:border-primary-600"
+            :class="inputClass"
           />
         </div>
         <div>
-          <label for="password" class="mb-1 block text-label uppercase tracking-label text-text-muted">Senha</label>
+          <label for="password" :class="labelClass">Senha</label>
           <input
             :maxlength="LIMITS.password"
             id="password"
@@ -113,7 +157,7 @@ async function handleSubmit() {
             autocomplete="current-password"
             required
             :aria-describedby="error ? 'login-error' : undefined"
-            class="h-10 w-full rounded-md border border-border bg-surface px-3 text-body text-text focus-visible:border-primary-600"
+            :class="inputClass"
           />
         </div>
 
@@ -121,19 +165,32 @@ async function handleSubmit() {
           {{ error }}
         </p>
 
-        <Button type="submit" :loading="loading" class="w-full">
+        <TurnstileWidget
+          v-if="captchaSiteKey"
+          :key="captchaRound"
+          :site-key="captchaSiteKey"
+          @token="captchaToken = $event"
+        />
+
+        <Button type="submit" :loading="loading" :disabled="captchaPending" class="w-full">
           {{ loading ? 'Entrando…' : 'Entrar' }}
         </Button>
       </form>
 
       <RouterLink to="/esqueci-senha" class="mt-4 inline-block text-body-sm text-text-muted underline">Esqueci minha senha</RouterLink>
-
-      <div v-if="devHint" class="mt-6 rounded-md bg-surface-sunken p-3 text-caption text-text-muted">
-        <p class="mb-1 font-medium text-text">Contas de teste (dev, sem backend):</p>
-        <p v-for="line in devHint" :key="line">{{ line }}</p>
-      </div>
       </div>
     </div>
+
+    <LoginCodeModal
+      :open="challengeId !== null"
+      :email="form.email"
+      :busy="codeBusy"
+      :error="codeError"
+      :notice="codeNotice"
+      @confirm="confirmCode"
+      @resend="resendCode"
+      @cancel="cancelCode"
+    />
   </div>
 </template>
 
@@ -145,9 +202,10 @@ async function handleSubmit() {
  * --color-background/--color-surface escurecem, colapsando o contraste entre
  * os dois painéis e deixando os inputs ilegíveis. Fixamos aqui os mesmos
  * tokens no valor de tema claro (copiados de tokens.css) pra esta página
- * sempre renderizar como desenhada, sem inventar cor fora dos tokens.
+ * sempre renderizar como desenhada, sem inventar cor fora dos tokens. É global
+ * porque o modal do código, desenhado no <body>, usa a mesma classe.
  */
-.login-light {
+:global(.login-light) {
   --color-primary-300: #74a599;
   --color-primary-600: #1f5548;
   --color-primary-700: #17423a;

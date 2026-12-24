@@ -16,7 +16,7 @@ describe('AvailabilityList — kanban por dia', () => {
     const w = mount(AvailabilityList, { props: { slots, pendingId: null } });
     const columns = w.findAll('section');
     expect(columns).toHaveLength(2);
-    expect(columns[0]!.text()).toContain('10/01');
+    expect(columns[0]!.attributes('aria-label')).toContain('10/01');
     expect(columns[0]!.text()).toContain('2 livres · 1 bloqueado');
     expect(columns[0]!.findAll('li').map((li) => li.text().slice(0, 5))).toEqual(['09:00', '14:00', '16:00']);
     expect(columns[1]!.text()).toContain('1 livre');

@@ -4,7 +4,12 @@ _INSECURE_DEFAULTS = {"changeme", ""}
 
 
 def collect_configuration_errors(
-    secret_key, firebase_web_api_key, resend_api_key, firebase_credentials_path
+    secret_key,
+    firebase_web_api_key,
+    resend_api_key,
+    turnstile_site_key,
+    turnstile_secret_key,
+    firebase_credentials_path,
 ):
     errors = []
 
@@ -12,6 +17,8 @@ def collect_configuration_errors(
         ("DJANGO_SECRET_KEY", secret_key),
         ("FIREBASE_WEB_API_KEY", firebase_web_api_key),
         ("RESEND_API_KEY", resend_api_key),
+        ("TURNSTILE_SITE_KEY", turnstile_site_key),
+        ("TURNSTILE_SECRET_KEY", turnstile_secret_key),
     ):
         if value in _INSECURE_DEFAULTS:
             errors.append(

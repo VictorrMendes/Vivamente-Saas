@@ -8,13 +8,14 @@ vi.mock("@/lib/format", () => import("../lib/format"));
 
 const professional: PublicProfessional = {
   slug: "ana-teste", full_name: "Ana Teste", registration: "Registro de teste",
-  photo_url: "", bio: "Apresentação cadastrada.", specialties: [{ id: 1, name: "Especialidade de teste" }],
+  photo_url: "", avatar: null, bio: "Apresentação cadastrada.", specialties: [{ id: 1, name: "Especialidade de teste" }],
   services: [{ id: 1, name: "Atendimento de teste", description: "Descrição cadastrada.", duration_minutes: 50, price: null, modality: "ONLINE" }],
 };
 
 describe("vitrine do terapeuta", () => {
   it("mantém dados públicos e contato direcionado ao profissional", () => {
     const html = renderToStaticMarkup(<ProfessionalStorefront professional={professional} />);
+    expect(html).toMatch(/<h1[^>]*>Ana Teste<\/h1>/);
     expect(html).toContain('href="/ana-teste/agendar"');
     expect(html).toContain("Atendimento de teste");
     expect(html).toContain("Especialidade de teste");

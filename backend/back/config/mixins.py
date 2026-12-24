@@ -1,4 +1,4 @@
-from rest_framework.exceptions import PermissionDenied
+from rest_framework.exceptions import PermissionDenied, ValidationError
 
 from apps.accounts.models import User
 from apps.professionals.models import Professional
@@ -15,8 +15,23 @@ def resolve_own_professional_or_403(user):
     return professional
 
 
+NOT_FOUND = "Registro não encontrado."
+
+
+def ensure_owned(professional, client, appointment=None):
+    """Confere que client e appointment são do profissional (e o appointment, do client).
+    O de outro profissional responde como id inexistente, para a API não revelar que ele existe."""
+    if client.professional_id != professional.id:
+        raise ValidationError({"client": NOT_FOUND})
+    if appointment is not None:
+        if appointment.professional_id != professional.id:
+            raise ValidationError({"appointment": NOT_FOUND})
+        if appointment.client_id != client.id:
+            raise ValidationError({"appointment": "Agendamento não pertence a este cliente."})
+
+
 class ProfessionalScopedQuerysetMixin:
-    """Isola o queryset por terapeuta dono do registro (docs/back.md secao 4).
+    """Isola o queryset por terapeuta dono do registro.
 
     O ViewSet define `professional_lookup` com o caminho, a partir do seu
     proprio model, ate o User dono (ex.: "professional__user" quando o model

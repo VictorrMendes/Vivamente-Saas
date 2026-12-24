@@ -12,6 +12,7 @@ import Badge from '@/components/ui/Badge.vue';
 import Button from '@/components/ui/Button.vue';
 import Skeleton from '@/components/ui/Skeleton.vue';
 import ConfirmDialog from '@/components/ui/ConfirmDialog.vue';
+import { inputClass, labelClass } from '@/constants/formClasses';
 
 const props = defineProps<{ id: string }>();
 const router = useRouter();
@@ -123,18 +124,18 @@ onMounted(() => {
 
           <form v-if="editing" class="space-y-3" novalidate @submit.prevent="handleSave">
             <div>
-              <label for="edit-name" class="mb-1 block text-label uppercase tracking-label text-text-muted">Nome completo</label>
+              <label for="edit-name" :class="labelClass">Nome completo</label>
               <input
                 :maxlength="LIMITS.name"
                 id="edit-name"
                 v-model="editForm.fullName"
                 type="text"
                 required
-                class="h-10 w-full rounded-md border border-border bg-surface px-3 text-body text-text focus-visible:border-primary-600"
+                :class="inputClass"
               />
             </div>
             <div>
-              <label for="edit-bio" class="mb-1 block text-label uppercase tracking-label text-text-muted">Bio</label>
+              <label for="edit-bio" :class="labelClass">Bio</label>
               <textarea
                 :maxlength="LIMITS.bio"
                 id="edit-bio"
@@ -145,7 +146,7 @@ onMounted(() => {
               <FieldCount :value="editForm.bio" :max="LIMITS.bio" />
             </div>
             <div>
-              <span class="mb-1 block text-label uppercase tracking-label text-text-muted">Especialidades</span>
+              <span :class="labelClass">Especialidades</span>
               <div class="flex flex-wrap gap-3">
                 <label
                   v-for="specialty in specialties"

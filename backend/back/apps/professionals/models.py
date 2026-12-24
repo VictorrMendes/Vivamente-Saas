@@ -1,7 +1,7 @@
 from django.db import models
 
 from apps.accounts.models import User
-from .validators import validate_public_slug
+from .validators import validate_avatar, validate_photo_url, validate_public_slug
 
 
 class Specialty(models.Model):
@@ -21,7 +21,8 @@ class Professional(models.Model):
     slug = models.SlugField(max_length=140, unique=True, validators=[validate_public_slug])
     full_name = models.CharField(max_length=200)
     bio = models.TextField(blank=True)
-    photo_url = models.URLField(blank=True)
+    photo_url = models.TextField(blank=True, validators=[validate_photo_url])
+    avatar = models.JSONField(null=True, blank=True, validators=[validate_avatar])
     registration = models.CharField(max_length=50, blank=True)
     is_public = models.BooleanField(default=False)
     specialties = models.ManyToManyField(

@@ -1,0 +1,47 @@
+name: Security
+
+# Separado do CD de propósito: aponta dependências vulneráveis sem travar um hotfix.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "0 9 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pip-audit:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [backend/back, backend/Oauth]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - run: pip install pip-audit
+
+      - run: pip-audit -r ${{ matrix.app }}/requirements.txt
+
+  npm-audit:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [frontend/frontend-loja, frontend/frontend-plataforma, steps]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - run: npm audit --omit=dev --audit-level=high
+        working-directory: ${{ matrix.app }}

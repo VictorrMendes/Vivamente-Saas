@@ -12,6 +12,7 @@ import Badge from '@/components/ui/Badge.vue';
 import Skeleton from '@/components/ui/Skeleton.vue';
 import Pagination from '@/components/ui/Pagination.vue';
 import ModuleBanner from '@/components/layout/ModuleBanner.vue';
+import { inputClass, labelClass } from '@/constants/formClasses';
 
 const router = useRouter();
 const route = useRoute();
@@ -126,7 +127,7 @@ onMounted(() => {
       </p>
       <div class="flex flex-wrap gap-3">
         <div class="min-w-0 w-full sm:w-auto sm:min-w-[240px]">
-          <label for="prof-user-search" class="mb-1 block text-label uppercase tracking-label text-text-muted">Conta de acesso (e-mail)</label>
+          <label for="prof-user-search" :class="labelClass">Conta de acesso (e-mail)</label>
           <input
             :maxlength="LIMITS.email"
             id="prof-user-search"
@@ -135,7 +136,7 @@ onMounted(() => {
             autocomplete="off"
             required
             placeholder="e-mail da conta já criada"
-            class="h-10 w-full rounded-md border border-border bg-surface px-3 text-body text-text focus-visible:border-primary-600"
+            :class="inputClass"
           />
           <p v-if="selectedUser" class="mt-1 text-caption text-success">
             Selecionado: {{ selectedUser.email }} ({{ selectedUser.role }})
@@ -149,14 +150,14 @@ onMounted(() => {
                 class="w-full rounded px-2 py-1 text-left text-caption text-text hover:bg-surface"
                 @click="selectUser(user)"
               >
-                {{ user.email }} <span class="text-text-muted">({{ user.role }}{{ user.active ? '' : ', inativo' }})</span>
+                {{ user.email }} <span class="text-text-muted">({{ user.role }})</span>
               </button>
             </li>
           </ul>
-          <p v-else-if="userSearch.trim() && !selectedUser" class="mt-1 text-caption text-text-muted">Nenhuma conta encontrada com esse e-mail.</p>
+          <p v-else-if="userSearch.trim() && !selectedUser" class="mt-1 text-caption text-text-muted">Nenhuma conta ativa de terapeuta encontrada com esse e-mail.</p>
         </div>
         <div>
-          <label for="prof-slug" class="mb-1 block text-label uppercase tracking-label text-text-muted">Slug (URL pública)</label>
+          <label for="prof-slug" :class="labelClass">Slug (URL pública)</label>
           <input
             :maxlength="LIMITS.slug"
             id="prof-slug"
@@ -168,19 +169,19 @@ onMounted(() => {
           />
         </div>
         <div class="min-w-[200px] flex-1">
-          <label for="prof-name" class="mb-1 block text-label uppercase tracking-label text-text-muted">Nome completo</label>
+          <label for="prof-name" :class="labelClass">Nome completo</label>
           <input
             :maxlength="LIMITS.name"
             id="prof-name"
             v-model="newProfessional.fullName"
             type="text"
             required
-            class="h-10 w-full rounded-md border border-border bg-surface px-3 text-body text-text focus-visible:border-primary-600"
+            :class="inputClass"
           />
         </div>
       </div>
       <div>
-        <label for="prof-bio" class="mb-1 block text-label uppercase tracking-label text-text-muted">Bio</label>
+        <label for="prof-bio" :class="labelClass">Bio</label>
         <textarea
           :maxlength="LIMITS.bio"
           id="prof-bio"
@@ -191,7 +192,7 @@ onMounted(() => {
         <FieldCount :value="newProfessional.bio" :max="LIMITS.bio" />
       </div>
       <div>
-        <span class="mb-1 block text-label uppercase tracking-label text-text-muted">Especialidades</span>
+        <span :class="labelClass">Especialidades</span>
         <div class="flex flex-wrap gap-3">
           <label
             v-for="specialty in specialties"

@@ -46,7 +46,7 @@ class UserListView(generics.ListAPIView):
 
 
 class FakeTokenView(APIView):
-    """Dev-only backdoor (docs/back.md secao 9): emite um token assinado
+    """Dev-only backdoor: emite um token assinado
     localmente para testar a API sem o servico Oauth/Firebase real.
     """
 

@@ -103,6 +103,10 @@ REST_FRAMEWORK = {
         "rest_framework.filters.SearchFilter",
         "rest_framework.filters.OrderingFilter",
     ],
+    # Quantos proxies confiáveis existem na frente da API. 0 = ignora X-Forwarded-For
+    # (senão qualquer cliente troca o cabeçalho e foge dos limites de taxa). Em produção,
+    # atrás de 1 proxy/load balancer, defina NUM_PROXIES=1 (o IP é o último do cabeçalho).
+    "NUM_PROXIES": env.int("NUM_PROXIES", default=0),
     "DEFAULT_PAGINATION_CLASS": "config.pagination.DefaultPagination",
     "PAGE_SIZE": 20,
     "DEFAULT_SCHEMA_CLASS": "config.schema.EnvelopeSchema",
@@ -163,6 +167,8 @@ LOGGING = {
 }
 
 FIREBASE_CREDENTIALS_PATH = env("FIREBASE_CREDENTIALS_PATH", default=None)
+# Exige no token a marca do código por e-mail (ADR 0003). Mesmo valor do Oauth.
+LOGIN_SECOND_FACTOR = env.bool("LOGIN_SECOND_FACTOR", default=False)
 
 # Chave publica (PEM) usada para validar o JWT de servico (RS256) da API
 # interna de sync de identidade (apps.accounts.internal_auth). O Oauth

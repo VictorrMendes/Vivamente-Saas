@@ -5,6 +5,7 @@ import { RouterLink, useRoute } from 'vue-router';
 import { confirmPasswordReset } from '@/services/api/oauth';
 import { ApiError } from '@/services/api/errors';
 import Button from '@/components/ui/Button.vue';
+import { inputClass, labelClass } from '@/constants/formClasses';
 
 const route = useRoute();
 // Link gerado pelo Firebase (generate_password_reset_link) vem com
@@ -60,7 +61,7 @@ async function handleSubmit() {
 
         <form class="space-y-4" :aria-busy="loading" @submit.prevent="handleSubmit">
           <div>
-            <label for="reset-password" class="mb-1 block text-label uppercase tracking-label text-text-muted">Nova senha</label>
+            <label for="reset-password" :class="labelClass">Nova senha</label>
             <input
               :maxlength="LIMITS.password"
               id="reset-password"
@@ -70,7 +71,7 @@ async function handleSubmit() {
               required
               minlength="6"
               :aria-describedby="error ? 'reset-error' : undefined"
-              class="h-10 w-full rounded-md border border-border bg-surface px-3 text-body text-text focus-visible:border-primary-600"
+              :class="inputClass"
             />
           </div>
 

@@ -1,6 +1,7 @@
 from rest_framework import serializers
 
 from config.limits import NOTES_MAX
+from config.serializers import OwnerWriteMixin
 
 from .models import Appointment, AvailabilitySlot
 
@@ -33,9 +34,8 @@ class AvailabilitySlotWriteSerializer(serializers.ModelSerializer):
         return attrs
 
 
-class AvailabilitySlotSelfWriteSerializer(AvailabilitySlotWriteSerializer):
-    class Meta(AvailabilitySlotWriteSerializer.Meta):
-        read_only_fields = AvailabilitySlotWriteSerializer.Meta.read_only_fields + ["professional"]
+class AvailabilitySlotSelfWriteSerializer(OwnerWriteMixin, AvailabilitySlotWriteSerializer):
+    pass
 
 
 APPOINTMENT_FIELDS = [
@@ -88,6 +88,5 @@ class AppointmentWriteSerializer(serializers.ModelSerializer):
         return attrs
 
 
-class AppointmentSelfWriteSerializer(AppointmentWriteSerializer):
-    class Meta(AppointmentWriteSerializer.Meta):
-        read_only_fields = AppointmentWriteSerializer.Meta.read_only_fields + ["professional"]
+class AppointmentSelfWriteSerializer(OwnerWriteMixin, AppointmentWriteSerializer):
+    pass

@@ -13,25 +13,19 @@ def health(request):
     return JsonResponse({"status": "ok"})
 
 
-def health_database(request):
-    with connection.cursor() as cursor:
-        cursor.execute("SELECT 1")
-    return JsonResponse({"status": "ok"})
-
-
-def ready(request):
-    """Readiness probe: verifica dependencias externas (hoje so Postgres;
+def database_probe(request, status):
+    """/health/database e /ready (readiness): verificam dependencias externas (hoje so Postgres;
     quando Redis/broker entrarem no projeto, checar aqui tambem)."""
     with connection.cursor() as cursor:
         cursor.execute("SELECT 1")
-    return JsonResponse({"status": "ready"})
+    return JsonResponse({"status": status})
 
 
 urlpatterns = [
     path("admin/", admin.site.urls),
     path("api/v1/health", health),
-    path("api/v1/health/database", health_database),
-    path("api/v1/ready", ready),
+    path("api/v1/health/database", database_probe, {"status": "ok"}),
+    path("api/v1/ready", database_probe, {"status": "ready"}),
     path("api/v1/dashboard", DashboardMetricsView.as_view()),
     path("api/v1/dashboard/metrics", DashboardMetricsView.as_view()),
     path("api/v1/", include("apps.accounts.urls")),

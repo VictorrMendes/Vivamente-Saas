@@ -38,6 +38,8 @@ Se este documento e o Swagger divergirem em algum detalhe, **o Swagger está cer
 
 Todo endpoint autenticado espera `Authorization: Bearer <token>`, onde `<token>` é um **ID Token do Firebase** — o mesmo token que o serviço **Oauth** devolve no login. O Back valida esse token sozinho (não pergunta pro Oauth) e resolve o usuário local pelo `firebase_uid` da claim.
 
+Com `LOGIN_SECOND_FACTOR=true` (desligado por enquanto; mesmo valor do Oauth), o token precisa ter a claim `vm_2fa: true`, gravada pelo Oauth só depois do código enviado por e-mail (ADR 0003). Token obtido só com a senha, inclusive direto do Firebase, recebe `401`. O token de dev abaixo não precisa dela.
+
 **Ambiente local/dev sem o Oauth pronto:** existe um backdoor **somente quando `DEBUG=True`**:
 
 ```http
@@ -109,7 +111,9 @@ Campos: `id, firebase_uid, email, role, active, created_at, updated_at`.
 | PATCH | `/api/v1/professionals/{id}/public-profile` | dono do perfil ou ADMIN | edita só o que aparece na página pública |
 | GET/POST/PATCH/DELETE | `/api/v1/specialties` | leitura livre; escrita só ADMIN | `?ordering=name` |
 
-Campos de `Professional`: `id, user, user_email, slug, full_name, bio, photo_url, registration, is_public, specialties[], created_at, updated_at`. Na escrita, `specialty_ids` (lista de IDs) em vez de `specialties`.
+Campos de `Professional`: `id, user, user_email, slug, full_name, bio, photo_url, avatar, registration, is_public, specialties[], created_at, updated_at`. Na escrita, `specialty_ids` (lista de IDs) em vez de `specialties`.
+
+`avatar` é o desenho pronto que o terapeuta escolhe para quando não há foto: `null` ou um inteiro de `1` a `12` (os desenhos ficam nos frontends, ver ADR 0004). Qualquer outro valor responde `400`.
 
 ---
 
@@ -119,7 +123,7 @@ Campos de `Professional`: `id, user, user_email, slug, full_name, bio, photo_url
 |---|---|---|---|
 | GET/POST/PATCH/DELETE | `/api/v1/services` | terapeuta gerencia os próprios; ADMIN, qualquer um | `?modality=`, `?professional=`, `?ordering=name\|price\|created_at` |
 
-Campos: `id, professional, name, description, duration_minutes, price, modality, created_at`. `modality`: `ONLINE` \| `IN_PERSON` \| `BOTH`.
+Campos: `id, professional, name, description, duration_minutes, price, modality, created_at`. `modality`: `ONLINE` \| `IN_PERSON` \| `BOTH`. `price` não aceita valor negativo (400).
 
 ---
 
@@ -164,7 +168,7 @@ Campos: `id, professional, name, email, phone, message, service, status, created
 ```
 Resposta é **mínima de propósito**: `{ "id": 42, "status": "NEW" }` — não ecoa os dados de contato que o próprio cliente acabou de enviar. `professionalSlug` precisa apontar pra um profissional com `is_public=true` (senão `400`).
 
-**`GET /public/professionals/{slug}`** retorna: `slug, full_name, bio, photo_url, registration, specialties[], services[]` — nunca telefone, agenda interna ou dado de cliente.
+**`GET /public/professionals/{slug}`** retorna: `slug, full_name, bio, photo_url, avatar, registration, specialties[], services[]` — nunca telefone, agenda interna ou dado de cliente.
 
 ---
 
@@ -186,14 +190,29 @@ Campos: `id, professional, lead, name, email, phone, birth_date, document, admin
 |---|---|---|---|
 | GET/POST/PATCH/DELETE | `/api/v1/availability` | terapeuta define os próprios horários; ADMIN, qualquer um | `?professional=`, `?is_blocked=`, `?ordering=starts_at` |
 | GET/POST/PATCH/DELETE | `/api/v1/appointments` | terapeuta gerencia os próprios; ADMIN, qualquer um | `?status=`, `?professional=`, `?client=`, `?ordering=starts_at\|status` |
-| PATCH | `/api/v1/appointments/{id}/confirm` \| `/cancel` \| `/complete` | idem | sem corpo; transições: `PENDING→CONFIRMED\|CANCELLED`, `CONFIRMED→COMPLETED\|CANCELLED` |
+| PATCH | `/api/v1/appointments/{id}/confirm` \| `/cancel` \| `/complete` \| `/no-show` | idem | sem corpo; transições: `PENDING→CONFIRMED\|CANCELLED`, `CONFIRMED→COMPLETED\|CANCELLED\|NO_SHOW`, `NO_SHOW→CONFIRMED` |
 
-Campos de `Appointment`: `id, professional, client, service, package, starts_at, ends_at, status, modality, call_link, price, notes, created_at`.
+Campos de `Appointment`: `id, professional, client, service, package, starts_at, ends_at, status, modality, call_link, price, notes, created_at, started_at, finished_at, confirmation_requested_at, confirmation_source`. Status: `PENDING`, `CONFIRMED`, `CANCELLED`, `COMPLETED`, `DECLINED`, `IN_PROGRESS`, `NO_SHOW`.
 
 - `modality`: `ONLINE` \| `IN_PERSON` \| `HYBRID` (opcional)
 - `call_link`: URL validada (opcional)
 - `package`: id de um `Package` (§12), opcional — **bloqueia (400)** se o pacote estiver cancelado/concluído/expirado ou sem sessões restantes
+- `price` não aceita valor negativo (400)
+- **Trocar o `client` é bloqueado (400)** quando a consulta já tem prontuário ou cobrança: crie uma nova consulta para o outro paciente
 - **Sobreposição de horário é bloqueada** pelo próprio banco (não só pela API) — dois agendamentos do mesmo profissional nunca se sobrepõem, nem sob concorrência
+
+`PATCH /api/v1/appointments/{id}/reopen` reabre consultas canceladas/recusadas
+como `PENDING`; `/confirm` também permite reabri-las como `CONFIRMED`. Ambos
+revalidam horário e pacote: mesmo cliente/profissional, status `ACTIVE`, validade
+até o dia atual no fuso local (inclusive) e ao menos uma sessão disponível.
+Falhas retornam 400 sem alterar a consulta. Criação, troca de pacote e reabertura
+travam a linha do pacote até concluir a transação, impedindo reservar a última
+sessão duas vezes em operações simultâneas. Consultas concluídas ou em andamento
+não podem ser reabertas.
+
+`PATCH /api/v1/appointments/{id}/no-show` registra a falta do paciente (`status: "NO_SHOW"`). Só pode ser registrado em consultas que já estejam com status `CONFIRMED` e cujo horário de início já tenha passado (`starts_at <= agora`), conforme `services/transitions.py`. A falta consome a sessão do pacote vinculado e mantém o horário bloqueado na agenda. Para desfazer a falta, chame `PATCH /api/v1/appointments/{id}/confirm`, que restaura o status para `CONFIRMED` preservando a fonte de confirmação original; nenhuma outra transição é permitida diretamente a partir de `NO_SHOW`.
+
+Ao editar uma consulta (`PATCH /api/v1/appointments/{id}`), consultas após o início do atendimento (`IN_PROGRESS`, `COMPLETED` e `NO_SHOW`) só aceitam alteração nos campos `notes` e `price` (`services/scheduling.py`). Tentar alterar qualquer outro campo resulta em erro 400. Os erros de validação (400) retornam no formato RFC 9457 com o campo `detail` em texto puro no padrão `'campo: mensagem'`, separando múltiplos campos por `'; '` (`config/exceptions.py`).
 
 Campos de `AvailabilitySlot`: `id, professional, starts_at, ends_at, is_blocked`.
 
@@ -218,6 +237,17 @@ Campos: `id, client, professional, appointment, content, recorded_at, author, cr
 
 ## 12. Pacotes de sessão — `packages`
 
+Cliente, serviço e plano vinculados devem pertencer ao mesmo profissional do
+pacote, inclusive em PATCH e em operações de ADMIN. Para terapeutas, referências
+a clientes/serviços/planos de outra conta são recusadas como registro não encontrado.
+`POST /api/v1/packages/assign` aplica o mesmo escopo para cliente e plano.
+Pacotes com consultas vinculadas não podem trocar de cliente ou profissional.
+
+Ao editar uma consulta, o pacote efetivo é validado contra cliente e profissional
+mesmo quando `package` não vem no PATCH. Para trocar de cliente, remova o pacote
+(`package: null`) ou informe um pacote válido do novo cliente. Reenviar o pacote
+já vinculado não consome outra sessão e não exige saldo adicional.
+
 | Método | Rota | Filtros/ordenação |
 |---|---|---|
 | GET/POST | `/api/v1/packages` | `?client=<id>`, `?status=`, `?ordering=created_at\|start_date` |
@@ -226,7 +256,7 @@ Campos: `id, client, professional, appointment, content, recorded_at, author, cr
 Campos: `id, professional, client, name, total_sessions, total_value, status, start_date, expiration_date, notes, used_sessions, remaining_sessions, created_at, updated_at`.
 
 - `status`: `ACTIVE` \| `COMPLETED` \| `CANCELLED`
-- `used_sessions`/`remaining_sessions` são **calculados em tempo real** a partir dos agendamentos vinculados (`Appointment.package`, excluindo cancelados) — não são um contador que alguém precisa atualizar manualmente, sempre refletem a agenda de verdade
+- `used_sessions`/`remaining_sessions` são **calculados em tempo real** a partir dos agendamentos vinculados (`Appointment.package`, excluindo cancelados e recusados) — não são um contador que alguém precisa atualizar manualmente, sempre refletem a agenda de verdade
 - Quando um agendamento vinculado a um pacote deixa `remaining_sessions <= 1`, o terapeuta recebe uma notificação automática ("Pacote quase no fim")
 
 ---
@@ -241,7 +271,8 @@ Campos: `id, professional, client, name, total_sessions, total_value, status, st
 
 Campos: `id, professional, client, appointment, amount, status, due_date, paid_at, payment_method, description, receipt_number, created_at, updated_at`.
 
-- `status`: `PENDING` \| `PAID` \| `CANCELLED`. Transições: `PENDING→PAID\|CANCELLED`; `PAID`/`CANCELLED` são finais
+- `status`: `PENDING` \| `PAID` \| `CANCELLED`. Transições: `PENDING→PAID\|CANCELLED`; `PAID`/`CANCELLED` são finais, inclusive sob edições simultâneas
+- `amount` não aceita valor negativo (400); zero é aceito
 - `receipt_number` é **sempre gerado pelo servidor** (formato `REC-000123`) — qualquer valor enviado no corpo é ignorado
 - Ao marcar `status: "PAID"`, `paid_at` é preenchido automaticamente com o momento atual se você não mandar um
 - Criar um pagamento com `status` padrão (`PENDING`) notifica o terapeuta automaticamente
@@ -306,6 +337,8 @@ THERAPIST recebe `403`. Campos: `id, user, action, resource, resource_id, metada
   ]
 }
 ```
+`appointments_today`, `sessions_this_month` e `monthly_summary` seguem o calendário de São Paulo (`America/Sao_Paulo`). O total recebido considera as cobranças pagas com vencimento no mês local.
+
 `upcoming_appointments` traz os próximos 5. `recent_activity` traz as últimas 10 ações do **próprio usuário logado** (não da plataforma toda), sem conteúdo sensível. THERAPIST vê só o próprio escopo; ADMIN vê a plataforma inteira.
 
 ---

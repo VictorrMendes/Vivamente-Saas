@@ -7,6 +7,7 @@ import type { AvailabilitySlot, PublicService } from "@/lib/api/types";
 import { submitAppointmentRequest, type ActionState } from "./actions";
 import { FieldCount } from "@/components/field-count";
 import { LIMITS } from "@/lib/field-limits";
+import styles from "@/components/letter.module.css";
 
 const initialActionState: ActionState = { fieldErrors: {}, formError: null };
 
@@ -23,9 +24,11 @@ type Props = {
   slots: AvailabilitySlot[];
 };
 
-const FIELD_CLASS =
-  "h-12 rounded-md border border-border bg-surface px-3 text-body text-text focus-visible:outline-none focus-visible:shadow-focus";
-const LABEL_CLASS = "font-body text-label uppercase tracking-label text-text-muted";
+const STARTERS = [
+  "Gostaria de conversar sobre uma primeira consulta.",
+  "Prefiro atendimento online.",
+  "Quero entender como você trabalha.",
+];
 
 function formatSlot(slot: AvailabilitySlot): string {
   return new Intl.DateTimeFormat("pt-BR", {
@@ -44,7 +47,7 @@ function SubmitButton() {
       type="submit"
       disabled={pending}
       aria-busy={pending}
-      className="inline-flex h-12 items-center justify-center rounded-md bg-primary-600 px-6 font-button text-button text-text-inverse hover:bg-primary-700 focus-visible:outline-none focus-visible:shadow-focus disabled:cursor-not-allowed disabled:opacity-50"
+      className={`landing-button ${styles.send}`}
     >
       {pending ? "Enviando..." : "Enviar solicitação"}
     </button>
@@ -77,166 +80,105 @@ export function AppointmentForm({ slug, services, slots }: Props) {
     return () => form.removeEventListener("reset", preventReset);
   }, []);
 
+  function addStarter(starter: string) {
+    setValues((prev) => ({ ...prev, message: (prev.message ? `${prev.message.trimEnd()} ${starter}` : starter).slice(0, LIMITS.message) }));
+  }
+
+  const { fieldErrors } = state;
+
   return (
-    <form ref={formRef} action={formAction} noValidate className="mt-8 flex flex-col gap-6">
-      {state.formError && (
-        <div
-          role="alert"
-          className="rounded-lg border border-error bg-error-bg px-4 py-3 text-body-sm text-error"
-        >
-          {state.formError}
+    <form ref={formRef} action={formAction} noValidate className={styles.form}>
+      {state.formError && <div role="alert" className={styles.alert}>{state.formError}</div>}
+
+      <div className={styles.line}>
+        <div className={styles.phrase}>
+          <label htmlFor="name">Meu nome é</label>
+          <input
+            id="name" name="name" type="text" placeholder="seu nome" autoComplete="name" maxLength={LIMITS.name} required
+            value={values.name} onChange={handleChange}
+            aria-invalid={Boolean(fieldErrors.name)}
+            aria-describedby={fieldErrors.name ? "name-error" : undefined}
+          />
         </div>
-      )}
-
-      <div className="flex flex-col gap-1">
-        <label htmlFor="name" className={LABEL_CLASS}>
-          Nome
-        </label>
-        <input
-          id="name"
-          name="name"
-          type="text"
-          maxLength={LIMITS.name}
-          required
-          value={values.name}
-          onChange={handleChange}
-          aria-invalid={Boolean(state.fieldErrors.name)}
-          aria-describedby={state.fieldErrors.name ? "name-error" : undefined}
-          className={FIELD_CLASS}
-        />
-        {state.fieldErrors.name && (
-          <p id="name-error" className="text-body-sm text-error">
-            {state.fieldErrors.name}
-          </p>
-        )}
+        {fieldErrors.name && <p id="name-error" className={styles.error}>{fieldErrors.name}</p>}
       </div>
 
-      <div className="flex flex-col gap-1">
-        <label htmlFor="email" className={LABEL_CLASS}>
-          E-mail
-        </label>
-        <input
-          id="email"
-          name="email"
-          type="email"
-          maxLength={LIMITS.email}
-          required
-          value={values.email}
-          onChange={handleChange}
-          aria-invalid={Boolean(state.fieldErrors.email)}
-          aria-describedby={state.fieldErrors.email ? "email-error" : undefined}
-          className={FIELD_CLASS}
-        />
-        {state.fieldErrors.email && (
-          <p id="email-error" className="text-body-sm text-error">
-            {state.fieldErrors.email}
-          </p>
-        )}
-      </div>
-
-      <div className="flex flex-col gap-1">
-        <label htmlFor="phone" className={LABEL_CLASS}>
-          Telefone (opcional)
-        </label>
-        <input
-          id="phone"
-          name="phone"
-          type="tel"
-          maxLength={LIMITS.phone}
-          value={values.phone}
-          onChange={handleChange}
-          aria-invalid={Boolean(state.fieldErrors.phone)}
-          aria-describedby={state.fieldErrors.phone ? "phone-error" : undefined}
-          className={FIELD_CLASS}
-        />
-        {state.fieldErrors.phone && (
-          <p id="phone-error" className="text-body-sm text-error">
-            {state.fieldErrors.phone}
-          </p>
-        )}
-      </div>
-
-      {services.length > 0 && (
-        <div className="flex flex-col gap-1">
-          <label htmlFor="service" className={LABEL_CLASS}>
-            Serviço (opcional)
-          </label>
-          <select
-            id="service"
-            name="service"
-            value={values.service}
-            onChange={handleChange}
-            aria-invalid={Boolean(state.fieldErrors.service)}
-            aria-describedby={state.fieldErrors.service ? "service-error" : undefined}
-            className={FIELD_CLASS}
-          >
-            <option value="">Não sei / quero orientação</option>
-            {services.map((service) => (
-              <option key={service.id} value={service.id}>
-                {service.name}
-              </option>
-            ))}
-          </select>
-          {state.fieldErrors.service && (
-            <p id="service-error" className="text-body-sm text-error">
-              {state.fieldErrors.service}
-            </p>
-          )}
+      <div className={styles.line}>
+        <label htmlFor="message" className={styles.prompt}>Mensagem</label>
+        <div className={styles.starters} role="group" aria-label="Frases para começar">
+          {STARTERS.map((starter) => <button key={starter} type="button" onClick={() => addStarter(starter)}>{starter}</button>)}
         </div>
-      )}
-
-      <div className="flex flex-col gap-1">
-        <label htmlFor="preferredSlot" className={LABEL_CLASS}>
-          Horário preferido (opcional)
-        </label>
-        {slots.length > 0 ? (
-          <select
-            id="preferredSlot"
-            name="preferredSlot"
-            value={values.preferredSlot}
-            onChange={handleChange}
-            className={FIELD_CLASS}
-          >
-            <option value="">Sem preferência de horário</option>
-            {slots.map((slot) => (
-              <option key={slot.id} value={slot.starts_at}>
-                {formatSlot(slot)}
-              </option>
-            ))}
-          </select>
-        ) : (
-          <p className="text-body-sm text-text-muted">
-            Nenhum horário livre no momento — envie sua solicitação e combinamos um horário por
-            e-mail.
-          </p>
-        )}
-      </div>
-
-      <div className="flex flex-col gap-1">
-        <label htmlFor="message" className={LABEL_CLASS}>
-          Mensagem
-        </label>
         <textarea
-          id="message"
-          name="message"
-          rows={4}
-          maxLength={LIMITS.message}
-          required
-          value={values.message}
-          onChange={handleChange}
-          aria-invalid={Boolean(state.fieldErrors.message)}
-          aria-describedby={state.fieldErrors.message ? "message-error" : undefined}
-          className="rounded-md border border-border bg-surface px-3 py-2 text-body text-text focus-visible:outline-none focus-visible:shadow-focus"
+          id="message" name="message" rows={5} placeholder="Escreva aqui, do seu jeito…" maxLength={LIMITS.message} required
+          value={values.message} onChange={handleChange}
+          aria-invalid={Boolean(fieldErrors.message)}
+          aria-describedby={fieldErrors.message ? "message-hint message-error" : "message-hint"}
+          className={styles.ruled}
         />
+        <p id="message-hint" className={styles.hint}>Uma ou duas frases bastam. Evite detalhes de saúde aqui.</p>
         <FieldCount value={values.message} max={LIMITS.message} />
-        {state.fieldErrors.message && (
-          <p id="message-error" className="text-body-sm text-error">
-            {state.fieldErrors.message}
-          </p>
-        )}
+        {fieldErrors.message && <p id="message-error" className={styles.error}>{fieldErrors.message}</p>}
       </div>
 
-      <p className="text-caption text-text-muted">Seus dados e sua mensagem serão direcionados ao profissional deste perfil para responder ao contato. Leia a <Link href="/privacidade" className="underline">Política de Privacidade</Link> e os <Link href="/termos" className="underline">Termos de Uso</Link>. Não envie diagnósticos ou documentos pela mensagem.</p>
+      <div className={styles.line}>
+        <div className={styles.phrase}>
+          <label htmlFor="email">Me responda em</label>
+          <input
+            id="email" name="email" type="email" placeholder="seu e-mail" autoComplete="email" maxLength={LIMITS.email} required
+            value={values.email} onChange={handleChange}
+            aria-invalid={Boolean(fieldErrors.email)}
+            aria-describedby={fieldErrors.email ? "email-error" : undefined}
+          />
+        </div>
+        {fieldErrors.email && <p id="email-error" className={styles.error}>{fieldErrors.email}</p>}
+      </div>
+
+      {/* abre sozinho se um campo daqui voltar com erro */}
+      <details className={styles.extras} open={Boolean(fieldErrors.phone || fieldErrors.service) || undefined}>
+        <summary>P.S. Incluir telefone, atendimento ou horário</summary>
+        <div>
+          <div className={styles.field}>
+            <label htmlFor="phone">Telefone (opcional)</label>
+            <input
+              id="phone" name="phone" type="tel" autoComplete="tel" maxLength={LIMITS.phone}
+              value={values.phone} onChange={handleChange}
+              aria-invalid={Boolean(fieldErrors.phone)}
+              aria-describedby={fieldErrors.phone ? "phone-error" : undefined}
+            />
+            {fieldErrors.phone && <p id="phone-error" className={styles.error}>{fieldErrors.phone}</p>}
+          </div>
+
+          {services.length > 0 && (
+            <div className={styles.field}>
+              <label htmlFor="service">Serviço (opcional)</label>
+              <select
+                id="service" name="service"
+                value={values.service} onChange={handleChange}
+                aria-invalid={Boolean(fieldErrors.service)}
+                aria-describedby={fieldErrors.service ? "service-error" : undefined}
+              >
+                <option value="">Não sei / quero orientação</option>
+                {services.map((service) => <option key={service.id} value={service.id}>{service.name}</option>)}
+              </select>
+              {fieldErrors.service && <p id="service-error" className={styles.error}>{fieldErrors.service}</p>}
+            </div>
+          )}
+
+          <div className={styles.field}>
+            <label htmlFor="preferredSlot">Horário preferido (opcional)</label>
+            {slots.length > 0 ? (
+              <select id="preferredSlot" name="preferredSlot" value={values.preferredSlot} onChange={handleChange}>
+                <option value="">Sem preferência de horário</option>
+                {slots.map((slot) => <option key={slot.id} value={slot.starts_at}>{formatSlot(slot)}</option>)}
+              </select>
+            ) : (
+              <p className={styles.hint}>Nenhum horário livre no momento — envie sua solicitação e combinamos um horário por e-mail.</p>
+            )}
+          </div>
+        </div>
+      </details>
+
+      <p className={styles.legal}>Seus dados e sua mensagem serão direcionados ao profissional deste perfil para responder ao contato. Leia a <Link href="/privacidade">Política de Privacidade</Link> e os <Link href="/termos">Termos de Uso</Link>. Não envie diagnósticos ou documentos pela mensagem.</p>
       <SubmitButton />
     </form>
   );

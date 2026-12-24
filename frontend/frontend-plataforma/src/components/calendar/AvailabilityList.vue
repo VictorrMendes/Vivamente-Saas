@@ -79,6 +79,8 @@ const days = computed(() => {
       date,
       isToday: date === today,
       weekday: day.toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', ''),
+      number: day.getDate(),
+      month: day.toLocaleDateString('pt-BR', { month: 'short' }).replace('.', ''),
       label: day.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }),
       free: slots.filter((slot) => !slot.isBlocked).length,
       blocked: slots.filter((slot) => slot.isBlocked).length,
@@ -89,34 +91,40 @@ const days = computed(() => {
 </script>
 
 <template>
-  <div v-if="days.length" class="-mx-1 flex snap-x gap-3 overflow-x-auto px-1 pb-3" role="list" aria-label="Disponibilidade por dia">
+  <div v-if="days.length" class="flex snap-x divide-x divide-border overflow-x-auto" role="list" aria-label="Disponibilidade por dia">
     <section
       v-for="day in days"
       :key="day.date"
       role="listitem"
-      class="flex min-w-[11.5rem] flex-1 snap-start flex-col rounded-xl border bg-surface-sunken"
-      :class="day.isToday ? 'border-primary-600' : 'border-border'"
+      class="flex min-w-[10rem] flex-1 snap-start flex-col p-2"
+      :class="day.isToday ? 'bg-background' : ''"
       :aria-label="`${day.weekday} ${day.label}`"
     >
-      <header class="relative border-b border-border px-3 py-2">
+      <header class="flex items-center justify-between gap-2 px-1 py-1">
+        <h3 class="flex items-center gap-2">
+          <span
+            class="flex h-8 w-8 items-center justify-center rounded-pill font-display text-h5 tabular-nums"
+            :class="day.isToday ? 'bg-primary-700 text-text-inverse' : 'text-text'"
+          >{{ day.number }}</span>
+          <span class="text-label uppercase leading-tight tracking-label" :class="day.isToday ? 'font-semibold text-primary-700' : 'text-text-muted'">
+            <span class="block">{{ day.isToday ? 'Hoje' : day.weekday }}</span>
+            <span class="block">{{ day.month }}</span>
+          </span>
+        </h3>
         <button
           v-if="submitSlot"
           type="button"
-          class="absolute right-2 top-2 rounded-full border border-border bg-surface p-1 text-primary-700 transition-colors hover:border-primary-600 hover:bg-primary-600 hover:text-text-inverse"
+          class="flex h-8 w-8 items-center justify-center rounded-md text-text-muted hover:bg-surface-sunken hover:text-primary-700"
           :aria-label="`Adicionar horário em ${day.label}`"
           :title="`Adicionar horário em ${day.label}`"
           @click="addingDate === day.date ? (addingDate = null) : openAdd(day)"
         >
-          <Plus :size="14" aria-hidden="true" />
+          <Plus :size="16" aria-hidden="true" />
         </button>
-        <p class="text-label uppercase tracking-label" :class="day.isToday ? 'text-primary-700' : 'text-text-muted'">
-          {{ day.isToday ? 'Hoje' : day.weekday }}
-        </p>
-        <p class="font-display text-h6 text-text">{{ day.label }}</p>
-        <p class="text-caption text-text-muted">
-          {{ day.free }} livre{{ day.free === 1 ? '' : 's' }}<template v-if="day.blocked"> · {{ day.blocked }} bloqueado{{ day.blocked === 1 ? '' : 's' }}</template>
-        </p>
       </header>
+      <p class="px-1 text-caption text-text-muted">
+        {{ day.free }} livre{{ day.free === 1 ? '' : 's' }}<template v-if="day.blocked"> · {{ day.blocked }} bloqueado{{ day.blocked === 1 ? '' : 's' }}</template>
+      </p>
       <form
         v-if="addingDate === day.date"
         class="space-y-2 border-b border-border bg-surface p-2"
@@ -154,12 +162,12 @@ const days = computed(() => {
           </button>
         </div>
       </form>
-      <ul class="max-h-72 space-y-2 overflow-y-auto p-2">
+      <ul class="mt-2 max-h-72 space-y-1 overflow-y-auto">
         <li
           v-for="slot in day.slots"
           :key="slot.id"
-          class="flex items-center justify-between gap-1 rounded-lg border bg-surface px-2 py-1.5"
-          :class="slot.isBlocked ? 'border-border opacity-70' : 'border-success'"
+          class="flex items-center justify-between gap-1 rounded-md border-l-4 py-1 pl-2"
+          :class="slot.isBlocked ? 'border-l-border-strong' : 'border-l-primary-600 bg-surface-sunken'"
         >
           <span class="whitespace-nowrap text-body-sm tabular-nums" :class="slot.isBlocked ? 'text-text-muted line-through' : 'text-text'">
             {{ formatTime(slot.startsAt) }}–{{ formatTime(slot.endsAt) }}
@@ -167,29 +175,29 @@ const days = computed(() => {
           <span class="flex shrink-0 items-center">
             <button
               type="button"
-              class="rounded p-1 text-text-muted transition-colors hover:text-primary-700 disabled:cursor-not-allowed disabled:opacity-50"
+              class="flex h-8 w-6 items-center justify-center rounded-sm text-text-muted transition-colors hover:text-primary-700 disabled:cursor-not-allowed disabled:opacity-50"
               :disabled="pendingId === slot.id"
               :aria-label="slot.isBlocked ? 'Desbloquear horário' : 'Bloquear horário'"
               :title="slot.isBlocked ? 'Desbloquear' : 'Bloquear'"
               @click="emit('toggleBlock', slot.id, !slot.isBlocked)"
             >
-              <LockOpen v-if="slot.isBlocked" :size="15" aria-hidden="true" />
-              <Lock v-else :size="15" aria-hidden="true" />
+              <LockOpen v-if="slot.isBlocked" :size="14" aria-hidden="true" />
+              <Lock v-else :size="14" aria-hidden="true" />
             </button>
             <button
               type="button"
-              class="rounded p-1 text-text-muted transition-colors hover:text-error disabled:cursor-not-allowed disabled:opacity-50"
+              class="flex h-8 w-6 items-center justify-center rounded-sm text-text-muted transition-colors hover:text-error disabled:cursor-not-allowed disabled:opacity-50"
               :disabled="pendingId === slot.id"
               aria-label="Remover horário"
               title="Remover"
               @click="emit('remove', slot.id)"
             >
-              <Trash2 :size="15" aria-hidden="true" />
+              <Trash2 :size="14" aria-hidden="true" />
             </button>
           </span>
         </li>
       </ul>
     </section>
   </div>
-  <p v-else class="text-body-sm text-text-muted">Nenhum horário de disponibilidade cadastrado.</p>
+  <p v-else class="px-4 py-4 text-body-sm text-text-muted">Nenhum horário de disponibilidade cadastrado.</p>
 </template>

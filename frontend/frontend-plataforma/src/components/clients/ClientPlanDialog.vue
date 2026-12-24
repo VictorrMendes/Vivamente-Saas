@@ -22,17 +22,13 @@ const emit = defineEmits<{ 'update:open': [boolean]; changed: [] }>();
 const toast = useToast();
 const { packages, saving: pkgSaving, saveError: pkgError, load: loadPackages, update: updatePackage, assign } = usePackages();
 const { plans, saving: planSaving, saveError: planError, load: loadPlans, create: createPlan } = usePackagePlans();
-const { services, load: loadServices } = useServices();
+const { services, serviceName, load: loadServices } = useServices();
 const { payments, saving: paySaving, saveError: payError, create: createPayment } = usePayments();
 
 type Tab = 'plano' | 'cobranca';
 const tab = ref<Tab>('plano');
 
 const activePackages = computed(() => packages.value.filter((p) => p.status === 'ACTIVE'));
-const serviceName = computed(() => {
-  const map = new Map(services.value.map((s) => [s.id, s.name]));
-  return (id: number) => map.get(id) ?? 'Serviço removido';
-});
 
 // --- Atribuir plano ---
 const selectedPlanId = ref<number | ''>('');
@@ -167,7 +163,7 @@ const tabs: { key: Tab; label: string }[] = [
                   <div>
                     <p class="font-medium text-text">{{ pkg.name }}</p>
                     <p class="text-body-sm text-text-muted">
-                      <template v-if="pkg.service">{{ serviceName(pkg.service) }} · </template>{{ formatCurrency(pkg.totalValue) }}
+                      <template v-if="pkg.service && serviceName(pkg.service)">{{ serviceName(pkg.service) }} · </template>{{ formatCurrency(pkg.totalValue) }}
                       <template v-if="pkg.expirationDate"> · válido até {{ formatDate(pkg.expirationDate) }}</template>
                     </p>
                   </div>
@@ -226,7 +222,7 @@ const tabs: { key: Tab; label: string }[] = [
                   <input id="assign-start" v-model="startDate" type="date" :class="inputClass" />
                 </div>
                 <p v-if="selectedPlan" class="text-body-sm text-text-muted sm:col-span-6">
-                  <template v-if="selectedPlan.service">{{ serviceName(selectedPlan.service) }} · </template>{{ formatCurrency(selectedPlan.totalValue / selectedPlan.totalSessions) }} por sessão
+                  <template v-if="selectedPlan.service && serviceName(selectedPlan.service)">{{ serviceName(selectedPlan.service) }} · </template>{{ formatCurrency(selectedPlan.totalValue / selectedPlan.totalSessions) }} por sessão
                   · {{ selectedPlan.validityDays ? `validade de ${selectedPlan.validityDays} dias` : 'sem prazo de validade' }}
                 </p>
                 <div class="sm:col-span-6">

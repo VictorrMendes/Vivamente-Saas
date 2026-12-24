@@ -1,15 +1,23 @@
+from django.db.models import Count, F, Max, Q
+from drf_spectacular.utils import OpenApiParameter, extend_schema
+from rest_framework.decorators import action
 from rest_framework.permissions import BasePermission
 from rest_framework.response import Response
 
 from apps.accounts.models import User
 from apps.audit.services import log_action
 from apps.audit.models import AuditLog
+from apps.clients.models import Client
 from config.responses import envelope
 from config.viewsets import EnvelopeModelViewSet
 
 from . import services
 from .models import ClinicalRecord
-from .serializers import ClinicalRecordSerializer, ClinicalRecordWriteSerializer
+from .serializers import (
+    ClinicalRecordPatientSerializer,
+    ClinicalRecordSerializer,
+    ClinicalRecordWriteSerializer,
+)
 
 
 class IsTherapist(BasePermission):
@@ -45,6 +53,29 @@ class ClinicalRecordViewSet(EnvelopeModelViewSet):
         if page is not None:
             return self.get_paginated_response(data)
         return Response(envelope(data, request))
+
+    @extend_schema(
+        parameters=[OpenApiParameter("search", str, description="Parte do nome do paciente.")],
+        responses=ClinicalRecordPatientSerializer(many=True),
+        filters=False,
+    )
+    @action(detail=False, filter_backends=[])
+    def patients(self, request):
+        """Pacientes do terapeuta com a data do último registro. Não devolve conteúdo
+        clínico, por isso não gera entrada de "view" na auditoria."""
+        own = Q(clinical_records__professional__user=request.user)
+        queryset = (
+            Client.objects.filter(professional__user=request.user)
+            .annotate(
+                total_records=Count("clinical_records", filter=own),
+                last_recorded_at=Max("clinical_records__recorded_at", filter=own),
+            )
+            .order_by(F("last_recorded_at").desc(nulls_last=True), "name", "id")
+        )
+        if search := request.query_params.get("search", "").strip():
+            queryset = queryset.filter(name__icontains=search)
+        page = self.paginate_queryset(queryset)
+        return self.get_paginated_response(ClinicalRecordPatientSerializer(page, many=True).data)
 
     def get_queryset(self):
         queryset = super().get_queryset()

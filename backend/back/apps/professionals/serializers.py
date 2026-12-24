@@ -2,6 +2,8 @@ from rest_framework import serializers
 
 from config.limits import BIO_MAX
 
+from apps.accounts.models import User
+
 from .models import Professional, Specialty
 
 
@@ -25,6 +27,7 @@ class ProfessionalSerializer(serializers.ModelSerializer):
             "full_name",
             "bio",
             "photo_url",
+            "avatar",
             "registration",
             "is_public",
             "specialties",
@@ -48,6 +51,7 @@ class ProfessionalWriteSerializer(serializers.ModelSerializer):
             "full_name",
             "bio",
             "photo_url",
+            "avatar",
             "registration",
             "is_public",
             "specialty_ids",
@@ -56,6 +60,15 @@ class ProfessionalWriteSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = ["id", "created_at", "updated_at"]
         extra_kwargs = {"bio": {"max_length": BIO_MAX}}
+
+    def validate_user(self, user):
+        # O dono não muda depois de criado: trocar o `user` entregaria os prontuários a outra conta.
+        if self.instance and user != self.instance.user:
+            raise serializers.ValidationError("O usuário de um profissional não pode ser trocado.")
+        # Profissional e sempre a conta de um terapeuta que consegue entrar (ADMIN nao atende; inativo nao loga).
+        if user.role == User.ADMIN or not user.active:
+            raise serializers.ValidationError("Escolha uma conta de terapeuta ativa.")
+        return user
 
 
 class ProfessionalSelfUpdateSerializer(ProfessionalWriteSerializer):

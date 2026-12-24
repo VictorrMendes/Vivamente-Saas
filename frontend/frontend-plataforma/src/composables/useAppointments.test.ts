@@ -1,14 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
-import { useAuthStore } from '@/stores/auth';
 import { useAppointments } from './useAppointments';
+import { mockLogin } from '@/test/mockLogin';
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 
 describe('useAppointments — criação, edição e IDs numéricos', () => {
   beforeEach(() => {
     setActivePinia(createPinia());
-    useAuthStore().mockLogin('THERAPIST');
+    mockLogin('THERAPIST');
   });
   afterEach(() => vi.unstubAllGlobals());
 
@@ -70,11 +70,48 @@ describe('useAppointments — criação, edição e IDs numéricos', () => {
 
     expect(fetchMock).toHaveBeenCalledTimes(2);
     const firstUrl = fetchMock.mock.calls[0]![0] as string;
-    expect(firstUrl).toContain('from=2026-09-01');
-    expect(firstUrl).toContain('to=2026-09-30');
+    expect(firstUrl).toContain('starts_from=2026-09-01');
+    expect(firstUrl).toContain('starts_to=2026-09-30');
     expect(firstUrl).toContain('status=PENDING');
     expect(firstUrl).toContain('client=1');
     expect(fetchMock.mock.calls[1]![0]).toContain('page=2');
     expect(appointments.value.map((a) => a.id)).toEqual([1, 2]);
+  });
+
+  it('resposta atrasada de uma carga antiga não sobrescreve a mais recente (troca de mês)', async () => {
+    const page = (id: number) => json({ data: [{ id, client: 1, startsAt: 'a', endsAt: 'b', status: 'PENDING' }], pagination: { page: 1, per_page: 100, total: 1, total_pages: 1 } });
+    let releaseSlow: (r: Response) => void = () => {};
+    const fetchMock = vi.fn()
+      .mockReturnValueOnce(new Promise<Response>((resolve) => { releaseSlow = resolve; })) // setembro: lenta
+      .mockResolvedValueOnce(page(20)); // outubro: rápida
+    vi.stubGlobal('fetch', fetchMock);
+
+    const { appointments, loading, load } = useAppointments();
+    const slow = load({ year: 2026, month: 9 });
+    await load({ year: 2026, month: 10 });
+    expect(appointments.value.map((a) => a.id)).toEqual([20]);
+
+    releaseSlow(page(10));
+    await slow;
+    expect(appointments.value.map((a) => a.id)).toEqual([20]);
+    expect(loading.value).toBe(false);
+  });
+
+  it('carga em voo não desfaz uma mudança de status feita enquanto ela corria', async () => {
+    let releaseLoad: (r: Response) => void = () => {};
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(json({ data: [{ id: 5, client: 1, startsAt: 'a', endsAt: 'b', status: 'PENDING' }], pagination: { page: 1, per_page: 100, total: 1, total_pages: 1 } }))
+      .mockReturnValueOnce(new Promise<Response>((resolve) => { releaseLoad = resolve; }))
+      .mockResolvedValueOnce(json({ data: {} }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const { appointments, load, updateStatus } = useAppointments();
+    await load({ year: 2026, month: 9 });
+    const stale = load({ year: 2026, month: 9 }); // começou com o item PENDING
+    await updateStatus(5, 'confirm');
+    releaseLoad(json({ data: [{ id: 5, client: 1, startsAt: 'a', endsAt: 'b', status: 'PENDING' }], pagination: { page: 1, per_page: 100, total: 1, total_pages: 1 } }));
+    await stale;
+
+    expect(appointments.value[0]!.status).toBe('CONFIRMED');
   });
 });

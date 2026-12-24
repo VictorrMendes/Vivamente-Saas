@@ -1,4 +1,5 @@
-from datetime import timedelta
+from datetime import UTC, date, datetime, timedelta
+from unittest.mock import patch
 
 from django.utils import timezone
 
@@ -7,6 +8,7 @@ from apps.appointments.models import Appointment
 from apps.clients.models import Client
 from apps.leads.models import Lead
 from apps.professionals.models import Professional
+from config.dashboard import _compute_metrics
 from tests.base import AuthenticatedAPITestCase
 
 
@@ -23,7 +25,7 @@ class DashboardMetricsTests(AuthenticatedAPITestCase):
         Lead.objects.create(professional=self.prof_b, name="L3", email="l3@teste.com", status=Lead.NEW)
 
         self.client_a = Client.objects.create(professional=self.prof_a, name="C1")
-        Client.objects.create(professional=self.prof_b, name="C2")
+        self.client_b = Client.objects.create(professional=self.prof_b, name="C2")
 
         now = timezone.now()
         Appointment.objects.create(
@@ -76,6 +78,34 @@ class DashboardMetricsTests(AuthenticatedAPITestCase):
         self.assertEqual(data["appointments_today"], 1)
         upcoming_ids = {item["id"] for item in data["upcoming_appointments"]}
         self.assertIn(future_appt.id, upcoming_ids)
+
+    def test_appointment_counts_change_at_local_midnight(self) -> None:
+        midnight = datetime(2027, 1, 1, 3, tzinfo=UTC)  # 00h em São Paulo
+        Appointment.objects.create(
+            professional=self.prof_b, client=self.client_b,
+            starts_at=midnight - timedelta(hours=1), ends_at=midnight,
+        )
+        self.login(self.therapist_b)
+        for instant, expected in ((midnight - timedelta(seconds=1), 1), (midnight, 0)):
+            with self.subTest(instant=instant), patch("django.utils.timezone.now", return_value=instant):
+                response = self.client.get("/api/v1/dashboard/metrics")
+                self.assertEqual(response.status_code, 200)
+                data = response.json()["data"]
+                self.assertEqual(data["appointments_today"], expected)
+                self.assertEqual(data["sessions_this_month"], expected)
+                self.assertEqual(data["monthly_summary"]["sessions_count"], expected)
+                self.assertEqual(data["upcoming_appointments"], [])
+
+    def test_received_total_uses_local_month(self) -> None:
+        from apps.payments.models import Payment
+
+        Payment.objects.create(
+            professional=self.prof_b, client=self.client_b, amount="80.00",
+            status=Payment.PAID, due_date=date(2026, 9, 30),
+        )
+        with patch("django.utils.timezone.now", return_value=datetime(2026, 10, 1, 1, 30, tzinfo=UTC)):
+            data = _compute_metrics(self.therapist_b)
+        self.assertEqual(data["monthly_summary"]["received_total"], "80.00")
 
     def test_pending_payments_and_monthly_summary_shape(self):
         from apps.payments.models import Payment

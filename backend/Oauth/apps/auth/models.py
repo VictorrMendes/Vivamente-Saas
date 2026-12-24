@@ -1,3 +1,5 @@
+import uuid
+
 from django.db import models
 
 
@@ -44,10 +46,12 @@ class IdentitySyncOutbox(models.Model):
     EVENT_TYPE_CHOICES = [(PUT, "PUT"), (DELETE, "DELETE")]
 
     PENDING = "PENDING"
+    QUEUED = "QUEUED"
     SENT = "SENT"
     FAILED = "FAILED"
     STATUS_CHOICES = [
         (PENDING, "Pending"),
+        (QUEUED, "Queued"),
         (SENT, "Sent"),
         (FAILED, "Failed"),
     ]
@@ -75,3 +79,16 @@ class IdentitySyncOutbox(models.Model):
 
     def __str__(self):
         return f"{self.event_type} {self.firebase_uid} v{self.version} ({self.status})"
+
+
+class LoginChallenge(models.Model):
+    """Código da segunda etapa ainda não usado. Um por conta: pedir outro invalida o anterior."""
+
+    user = models.OneToOneField(OauthUser, on_delete=models.CASCADE, related_name="login_challenge")
+    token = models.UUIDField(unique=True, default=uuid.uuid4)
+    code_hash = models.CharField(max_length=64)
+    attempts = models.PositiveSmallIntegerField(default=0)
+    expires_at = models.DateTimeField()
+
+    class Meta:
+        db_table = "oauth_login_challenges"

@@ -7,7 +7,7 @@ from .logging import request_id_var
 
 access_logger = logging.getLogger("api.access")
 
-# Aceita o X-Request-Id recebido (ex.: do Oauth, ver docs/back.md secao 4)
+# Aceita o X-Request-Id recebido (ex.: do Oauth)
 # pra correlacionar logs entre servicos - so quando tem cara de id mesmo,
 # pra nao deixar lixo/injeção de log entrar via header de cliente.
 _SAFE_REQUEST_ID = re.compile(r"^[A-Za-z0-9_-]{1,128}$")

@@ -1,23 +1,25 @@
+/* A folha sobre a mesa, com o indice num bilhete ao lado. */
 .document { padding-block: 48px 80px; }
 .heading { max-width: 760px; padding-bottom: 48px; }
 .heading > a { margin-bottom: 36px; }
-.heading > :global(.eyebrow) { margin-bottom: 18px; }
 .heading h1 { font-size: clamp(38px, 5vw, 64px); }
 .introduction { margin-top: 24px; color: var(--color-text-muted); font-size: 18px; line-height: 1.8; }
 .updated { margin-top: 20px; color: var(--color-text-muted); font-size: 13px; }
-.layout { display: grid; grid-template-columns: minmax(180px, .7fr) minmax(0, 2fr); gap: clamp(32px, 6vw, 80px); border-top: 1px solid var(--color-border); padding-top: 40px; }
-.contents { align-self: start; position: sticky; top: 112px; }
-.contents > p { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .1em; margin-bottom: 16px; }
+.layout { display: grid; grid-template-columns: minmax(180px, .7fr) minmax(0, 2fr); gap: clamp(32px, 6vw, 80px); }
+/* sobre o amarelo o contorno de foco precisa ser escuro */
+.layout > .contents { --color-primary-600: #1f5548; display: block; align-self: start; position: sticky; top: 112px; margin-top: 0; }
+.contents > p { font-family: var(--font-newsreader), Georgia, serif; font-size: var(--text-h5); line-height: 1.25; margin-bottom: 8px; }
 .contents ol { display: flex; flex-direction: column; gap: 4px; }
-.contents a { display: block; padding-block: 12px; font-size: 14px; line-height: 1.5; color: var(--color-text-muted); }
-.contents a:hover { color: var(--color-primary-600); }
-.body { min-width: 0; max-width: 740px; }
+.contents a { display: block; padding-block: 12px; font-size: 14px; line-height: 1.5; }
+.contents a:hover { text-decoration: underline; text-underline-offset: 4px; }
+.body { min-width: 0; max-width: 800px; padding: clamp(22px, 5vw, 56px); }
 .body section { scroll-margin-top: 112px; margin-bottom: 44px; }
 .body h2 { font-family: var(--font-newsreader), Georgia, serif; font-size: clamp(26px, 3vw, 34px); line-height: 1.2; margin-bottom: 20px; }
 .body p, .body li { color: var(--color-text-muted); font-size: 16px; line-height: 1.9; }
 .body p + p, .body p + ul, .body ul + p { margin-top: 16px; }
 .body ul { padding-left: 22px; list-style: disc; }
 .body li + li { margin-top: 10px; }
+.body aside { margin-top: 20px; }
 .body a { color: var(--color-primary-600); text-decoration: underline; text-underline-offset: 4px; }
 .body strong { color: var(--color-text); font-weight: 600; }
 .related { display: flex; flex-wrap: wrap; gap: 12px 24px; padding-top: 24px; border-top: 1px solid var(--color-border); }
@@ -27,8 +29,8 @@
   .heading { padding-bottom: 28px; }
   .heading > a { margin-bottom: 24px; }
   .introduction { font-size: 16px; }
-  .layout { grid-template-columns: minmax(0, 1fr); gap: 32px; padding-top: 28px; }
-  .contents { position: static; padding-bottom: 24px; border-bottom: 1px solid var(--color-border); }
+  .layout { grid-template-columns: minmax(0, 1fr); gap: 32px; }
+  .layout > .contents { position: static; }
   .contents ol { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 20px; }
   .body section { scroll-margin-top: 88px; margin-bottom: 36px; }
 }

@@ -28,7 +28,7 @@ describe("validateContactFields", () => {
 
   it("exige mensagem (contato genérico precisa de mensagem)", () => {
     expect(validateContactFields({ name: "Ana", email: "ana@teste.com", message: "" })).toEqual({
-      message: "Escreva uma mensagem para o profissional.",
+      message: "Escreva uma mensagem.",
     });
   });
 

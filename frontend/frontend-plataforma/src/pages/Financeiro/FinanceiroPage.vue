@@ -1,19 +1,18 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
-import { Wallet } from '@lucide/vue';
+import { MoreHorizontal, Plus } from '@lucide/vue';
 import { usePayments } from '@/composables/usePayments';
 import { useClientOptions } from '@/composables/useClientOptions';
 import { formatCurrency } from '@/lib/currency';
-import { formatDateTime, startOfMonth } from '@/lib/datetime';
-import { PAYMENT_STATUS_LABEL, PAYMENT_STATUS_VARIANT } from '@/constants/paymentStatus';
+import { formatDate, formatDateTime, startOfMonth, toDateOnly } from '@/lib/datetime';
+import { PAYMENT_STATUS_LABEL } from '@/constants/paymentStatus';
 import type { NewPayment, Payment, PaymentStatus } from '@/types/payment';
-import Badge from '@/components/ui/Badge.vue';
 import Button from '@/components/ui/Button.vue';
 import Skeleton from '@/components/ui/Skeleton.vue';
 import Pagination from '@/components/ui/Pagination.vue';
 import ConfirmDialog from '@/components/ui/ConfirmDialog.vue';
-import ModuleBanner from '@/components/layout/ModuleBanner.vue';
+import { labelClass } from '@/constants/formClasses';
 
 const route = useRoute();
 const {
@@ -137,6 +136,32 @@ function printReceipt() {
   window.print();
 }
 
+const STATUS_TABS: { value: PaymentStatus | ''; label: string }[] = [
+  { value: '', label: 'Todos' },
+  { value: 'PENDING', label: 'Pendentes' },
+  { value: 'PAID', label: 'Pagos' },
+  { value: 'CANCELLED', label: 'Cancelados' },
+];
+
+const monthName = computed(() => new Date(`${balanceMonth.value}-01T00:00:00`).toLocaleDateString('pt-BR', { month: 'long' }));
+const receivedShare = computed(() => {
+  const total = (balance.value?.receivedTotal ?? 0) + (balance.value?.pendingTotal ?? 0);
+  return total ? Math.round(((balance.value?.receivedTotal ?? 0) / total) * 100) : 0;
+});
+
+const today = toDateOnly(new Date());
+function situation(payment: Payment) {
+  if (payment.status === 'PENDING' && payment.dueDate < today) return { label: 'Atrasado', dot: 'bg-error', text: 'text-error' };
+  const dot = { PENDING: 'bg-warning', PAID: 'bg-success', CANCELLED: 'bg-border-strong' }[payment.status];
+  return { label: PAYMENT_STATUS_LABEL[payment.status], dot, text: 'text-text' };
+}
+const dueDay = (date: string) => date.slice(8, 10);
+const dueMonth = (date: string) => new Date(`${date}T00:00:00`).toLocaleDateString('pt-BR', { month: 'short' }).replace('.', '');
+
+function closeMenu(event: Event) {
+  (event.currentTarget as HTMLElement).closest('details')?.removeAttribute('open');
+}
+
 onMounted(() => {
   fetchPayments();
   loadClients();
@@ -146,67 +171,67 @@ onMounted(() => {
 
 <template>
   <div>
-    <ModuleBanner :icon="Wallet" title="Financeiro" subtitle="Lançamentos e status de pagamento por cliente." />
+    <header class="flex flex-wrap items-center justify-between gap-4">
+      <h1 class="font-display text-h3 text-text">Financeiro</h1>
+      <Button variant="primary" @click="showNewForm = !showNewForm">
+        <template v-if="showNewForm">Cancelar</template>
+        <template v-else><Plus :size="16" aria-hidden="true" /> Novo pagamento</template>
+      </Button>
+    </header>
 
-    <div class="mt-6 rounded-lg border border-border bg-surface p-4">
-      <div class="flex flex-wrap items-center justify-between gap-3">
-        <h2 class="font-display text-h6 text-text">Resumo do mês</h2>
+    <section aria-label="Resumo do mês" class="mt-6 border-y border-border-strong py-6">
+      <div class="flex items-center justify-between gap-3">
+        <p class="text-body-sm text-text-muted">Recebido em {{ monthName }}</p>
         <label class="sr-only" for="balance-month">Mês do resumo</label>
         <input
           id="balance-month"
           v-model="balanceMonth"
           type="month"
-          class="h-9 rounded-md border border-border bg-surface px-3 text-body-sm text-text focus-visible:border-primary-600"
+          class="h-10 rounded-md border border-border bg-transparent px-3 text-body-sm text-text focus-visible:border-primary-600"
         />
       </div>
       <p v-if="balanceError" role="alert" class="mt-2 text-body-sm text-error">{{ balanceError }}</p>
       <div v-else-if="balanceLoading" class="mt-2"><Skeleton variant="card" /></div>
-      <div v-else-if="balance" class="mt-3 grid grid-cols-2 gap-4 sm:grid-cols-3">
-        <div>
-          <p class="text-label uppercase tracking-label text-text-muted">Recebido</p>
-          <p class="font-display text-h5 text-text">{{ formatCurrency(balance.receivedTotal) }}</p>
-          <p class="text-caption text-text-muted">{{ balance.receivedCount }} pagamento(s)</p>
+      <template v-else-if="balance">
+        <div class="mt-2 flex flex-wrap items-end justify-between gap-4">
+          <p class="font-display text-h1 tabular-nums text-text">{{ formatCurrency(balance.receivedTotal) }}</p>
+          <p class="text-right text-body-sm text-text-muted">
+            <span class="block font-display text-h4 tabular-nums text-warning">{{ formatCurrency(balance.pendingTotal) }}</span>
+            a receber em {{ balance.pendingCount }} pagamento(s)
+          </p>
         </div>
-        <div>
-          <p class="text-label uppercase tracking-label text-text-muted">Pendente</p>
-          <p class="font-display text-h5 text-text">{{ formatCurrency(balance.pendingTotal) }}</p>
-          <p class="text-caption text-text-muted">{{ balance.pendingCount }} pagamento(s)</p>
+        <div class="mt-4 flex h-2 overflow-hidden rounded-pill bg-warning-bg" role="img" :aria-label="`${receivedShare}% recebido`">
+          <span class="bg-primary-600" :style="{ width: `${receivedShare}%` }" />
         </div>
-        <div>
-          <p class="text-label uppercase tracking-label text-text-muted">Total de lançamentos</p>
-          <p class="font-display text-h5 text-text">{{ balance.sessionsCount }}</p>
-        </div>
-      </div>
-    </div>
+        <p class="mt-2 text-caption text-text-muted">
+          {{ receivedShare }}% recebido · {{ balance.receivedCount }} pagamento(s) quitado(s) · {{ balance.sessionsCount }} lançamento(s) no mês
+        </p>
+      </template>
+    </section>
 
-    <div class="mt-6 flex flex-wrap items-end justify-between gap-3">
-      <div class="flex flex-wrap gap-3">
-        <div>
-          <label for="filter-pay-client" class="mb-1 block text-label uppercase tracking-label text-text-muted">Cliente</label>
-          <select
-            id="filter-pay-client"
-            v-model="filterClient"
-            class="h-9 rounded-md border border-border bg-surface px-3 text-body-sm text-text focus-visible:border-primary-600"
-          >
-            <option value="">Todos</option>
-            <option v-for="c in clients" :key="c.id" :value="c.id">{{ c.name }}</option>
-          </select>
-        </div>
-        <div>
-          <label for="filter-pay-status" class="mb-1 block text-label uppercase tracking-label text-text-muted">Status</label>
-          <select
-            id="filter-pay-status"
-            v-model="filterStatus"
-            class="h-9 rounded-md border border-border bg-surface px-3 text-body-sm text-text focus-visible:border-primary-600"
-          >
-            <option value="">Todos</option>
-            <option v-for="(label, value) in PAYMENT_STATUS_LABEL" :key="value" :value="value">{{ label }}</option>
-          </select>
-        </div>
+    <div class="mt-6 flex flex-wrap items-center justify-between gap-4">
+      <div role="group" aria-label="Status" class="flex gap-6">
+        <button
+          v-for="tab in STATUS_TABS"
+          :key="tab.value"
+          type="button"
+          :aria-pressed="filterStatus === tab.value"
+          class="h-10 border-b-2 text-body-sm font-medium"
+          :class="filterStatus === tab.value ? 'border-primary-600 text-text' : 'border-transparent text-text-muted hover:text-text'"
+          @click="filterStatus = tab.value"
+        >
+          {{ tab.label }}
+        </button>
       </div>
-      <Button variant="primary" @click="showNewForm = !showNewForm">
-        {{ showNewForm ? 'Cancelar' : '+ Novo pagamento' }}
-      </Button>
+      <label for="filter-pay-client" class="sr-only">Cliente</label>
+      <select
+        id="filter-pay-client"
+        v-model="filterClient"
+        class="h-10 rounded-md border border-border bg-transparent px-3 text-body-sm text-text focus-visible:border-primary-600"
+      >
+        <option value="">Todos os clientes</option>
+        <option v-for="c in clients" :key="c.id" :value="c.id">{{ c.name }}</option>
+      </select>
     </div>
 
     <form
@@ -216,7 +241,7 @@ onMounted(() => {
       @submit.prevent="handleCreate"
     >
       <div>
-        <label for="pay-client" class="mb-1 block text-label uppercase tracking-label text-text-muted">Cliente</label>
+        <label for="pay-client" :class="labelClass">Cliente</label>
         <select
           id="pay-client"
           v-model="newPayment.client"
@@ -228,7 +253,7 @@ onMounted(() => {
         </select>
       </div>
       <div>
-        <label for="pay-amount" class="mb-1 block text-label uppercase tracking-label text-text-muted">Valor</label>
+        <label for="pay-amount" :class="labelClass">Valor</label>
         <input
           id="pay-amount"
           v-model.number="newPayment.amount"
@@ -240,7 +265,7 @@ onMounted(() => {
         />
       </div>
       <div>
-        <label for="pay-due" class="mb-1 block text-label uppercase tracking-label text-text-muted">Vencimento</label>
+        <label for="pay-due" :class="labelClass">Vencimento</label>
         <input
           id="pay-due"
           v-model="newPayment.dueDate"
@@ -264,11 +289,11 @@ onMounted(() => {
     <template v-else>
       <p v-if="payments.length === 0" class="mt-6 text-body-sm text-text-muted">Nenhum pagamento encontrado.</p>
 
-      <ul v-else class="mt-4 space-y-3">
-        <li v-for="payment in payments" :key="payment.id" class="rounded-lg border border-border bg-surface p-4">
+      <ul v-else class="mt-2 divide-y divide-border rounded-lg bg-surface px-4">
+        <li v-for="payment in payments" :key="payment.id" class="py-3">
           <div v-if="editingId === payment.id" class="flex flex-wrap items-end gap-3">
             <div>
-              <label :for="`edit-amount-${payment.id}`" class="mb-1 block text-label uppercase tracking-label text-text-muted">
+              <label :for="`edit-amount-${payment.id}`" :class="labelClass">
                 Valor
               </label>
               <input
@@ -281,7 +306,7 @@ onMounted(() => {
               />
             </div>
             <div>
-              <label :for="`edit-due-${payment.id}`" class="mb-1 block text-label uppercase tracking-label text-text-muted">
+              <label :for="`edit-due-${payment.id}`" :class="labelClass">
                 Vencimento
               </label>
               <input
@@ -295,51 +320,57 @@ onMounted(() => {
             <Button size="sm" variant="ghost" @click="editingId = null">Cancelar</Button>
             <p v-if="editError" role="alert" class="w-full text-body-sm text-error">{{ editError }}</p>
           </div>
-          <div v-else class="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <p class="font-medium text-text">
-                {{ clientName(payment.client) }} — {{ formatCurrency(payment.amount) }}
-                <Badge :variant="PAYMENT_STATUS_VARIANT[payment.status]" size="sm">
-                  {{ PAYMENT_STATUS_LABEL[payment.status] }}
-                </Badge>
-              </p>
-              <p class="text-body-sm text-text-muted">
-                Recibo {{ payment.receiptNumber }} · vencimento em {{ payment.dueDate }}
-              </p>
+          <div v-else class="grid grid-cols-[3rem_1fr_auto] items-center gap-x-4 gap-y-2 md:grid-cols-[3rem_1fr_8rem_8rem_14rem]">
+            <p class="text-center leading-none" :title="`Vence em ${formatDate(payment.dueDate)}`">
+              <span class="block font-display text-h4 tabular-nums text-text">{{ dueDay(payment.dueDate) }}</span>
+              <span class="text-label uppercase tracking-label text-text-muted">{{ dueMonth(payment.dueDate) }}</span>
+              <span class="sr-only">Vence em {{ formatDate(payment.dueDate) }}</span>
+            </p>
+            <div class="min-w-0">
+              <p class="truncate font-medium text-text">{{ clientName(payment.client) }}</p>
+              <p v-if="payment.receiptNumber" class="text-caption text-text-muted">Recibo {{ payment.receiptNumber }}</p>
             </div>
-            <div class="flex flex-wrap items-center gap-2">
-              <button
+            <p class="order-last col-start-2 flex items-center gap-2 text-body-sm md:order-none md:col-start-auto" :class="situation(payment).text">
+              <span class="h-2 w-2 shrink-0 rounded-pill" :class="situation(payment).dot" aria-hidden="true" />
+              {{ situation(payment).label }}
+            </p>
+            <p class="text-right font-display text-h5 tabular-nums" :class="payment.status === 'CANCELLED' ? 'text-text-muted line-through' : 'text-text'">
+              {{ formatCurrency(payment.amount) }}
+            </p>
+            <div class="col-span-3 flex items-center justify-end gap-2 md:col-span-1">
+              <Button
+                v-if="payment.status === 'PENDING'"
+                variant="ghost"
+                size="sm"
+                class="border border-border-strong"
+                :loading="updatingId === payment.id"
+                @click="handleUpdateStatus(payment.id, 'PAID')"
+              >
+                Marcar como pago
+              </Button>
+              <Button
                 v-if="payment.status === 'PAID'"
-                type="button"
-                class="text-body-sm text-primary-700 hover:underline"
+                variant="link"
+                size="sm"
                 @click="receiptId = receiptId === payment.id ? null : payment.id"
               >
                 {{ receiptId === payment.id ? 'Fechar recibo' : 'Ver recibo' }}
-              </button>
-              <template v-if="payment.status === 'PENDING'">
-                <button type="button" class="text-body-sm text-primary-700 hover:underline" @click="startEdit(payment)">
-                  Editar
-                </button>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  :loading="updatingId === payment.id"
-                  @click="handleUpdateStatus(payment.id, 'PAID')"
-                >
-                  Marcar como pago
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  :loading="updatingId === payment.id"
-                  @click="handleUpdateStatus(payment.id, 'CANCELLED')"
-                >
-                  Cancelar
-                </Button>
-              </template>
-              <Button variant="ghost" size="sm" :loading="removingId === payment.id" @click="deleteTargetId = payment.id">
-                Excluir
               </Button>
+              <details class="relative">
+                <summary
+                  class="flex h-10 w-10 cursor-pointer list-none items-center justify-center rounded-md text-text-muted hover:bg-surface-sunken"
+                  :aria-label="`Mais ações do pagamento de ${clientName(payment.client)}`"
+                >
+                  <MoreHorizontal :size="18" aria-hidden="true" />
+                </summary>
+                <div class="absolute right-0 z-20 mt-1 w-48 rounded-lg border border-border bg-surface p-2 shadow-lg">
+                  <template v-if="payment.status === 'PENDING'">
+                    <button type="button" class="w-full rounded-md px-3 py-2 text-left text-body-sm text-text hover:bg-surface-sunken" @click="startEdit(payment); closeMenu($event)">Editar</button>
+                    <button type="button" class="w-full rounded-md px-3 py-2 text-left text-body-sm text-text hover:bg-surface-sunken" @click="handleUpdateStatus(payment.id, 'CANCELLED'); closeMenu($event)">Cancelar cobrança</button>
+                  </template>
+                  <button type="button" :disabled="removingId === payment.id" class="w-full rounded-md px-3 py-2 text-left text-body-sm text-error hover:bg-surface-sunken" @click="deleteTargetId = payment.id; closeMenu($event)">Excluir</button>
+                </div>
+              </details>
             </div>
           </div>
 

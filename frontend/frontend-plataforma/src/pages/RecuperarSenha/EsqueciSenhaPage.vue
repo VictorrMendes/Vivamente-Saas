@@ -5,18 +5,24 @@ import { RouterLink } from 'vue-router';
 import { requestPasswordForgot } from '@/services/api/oauth';
 import { ApiError } from '@/services/api/errors';
 import Button from '@/components/ui/Button.vue';
+import TurnstileWidget from '@/components/ui/TurnstileWidget.vue';
+import { useCaptcha } from '@/composables/useCaptcha';
+import { inputClass, labelClass } from '@/constants/formClasses';
 
 const email = ref('');
 const loading = ref(false);
 const error = ref<string | null>(null);
 const sent = ref(false);
+const {
+  siteKey: captchaSiteKey, token: captchaToken, round: captchaRound, pending: captchaPending, attempt,
+} = useCaptcha();
 
 async function handleSubmit() {
-  if (loading.value) return;
+  if (loading.value || captchaPending.value) return;
   error.value = null;
   loading.value = true;
   try {
-    await requestPasswordForgot({ email: email.value });
+    await attempt((captcha) => requestPasswordForgot({ email: email.value, captchaToken: captcha }));
     // O backend nunca revela se o e-mail existe (anti-enumeração) — a tela
     // sempre mostra a mesma mensagem de sucesso, mesmo pra um e-mail inexistente.
     sent.value = true;
@@ -45,7 +51,7 @@ async function handleSubmit() {
 
         <form class="space-y-4" :aria-busy="loading" @submit.prevent="handleSubmit">
           <div>
-            <label for="forgot-email" class="mb-1 block text-label uppercase tracking-label text-text-muted">E-mail</label>
+            <label for="forgot-email" :class="labelClass">E-mail</label>
             <input
               :maxlength="LIMITS.email"
               id="forgot-email"
@@ -54,7 +60,7 @@ async function handleSubmit() {
               autocomplete="username"
               required
               :aria-describedby="error ? 'forgot-error' : undefined"
-              class="h-10 w-full rounded-md border border-border bg-surface px-3 text-body text-text focus-visible:border-primary-600"
+              :class="inputClass"
             />
           </div>
 
@@ -62,7 +68,14 @@ async function handleSubmit() {
             {{ error }}
           </p>
 
-          <Button type="submit" :loading="loading" class="w-full">
+          <TurnstileWidget
+            v-if="captchaSiteKey"
+            :key="captchaRound"
+            :site-key="captchaSiteKey"
+            @token="captchaToken = $event"
+          />
+
+          <Button type="submit" :loading="loading" :disabled="captchaPending" class="w-full">
             {{ loading ? 'Enviando…' : 'Enviar link' }}
           </Button>
         </form>

@@ -45,6 +45,14 @@ DATABASES = {
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
+# The default preserves synchronous identity delivery until the operator enables SQS.
+IDENTITY_SYNC_TRANSPORT = os.environ.get("IDENTITY_SYNC_TRANSPORT", "http")
+if IDENTITY_SYNC_TRANSPORT not in {"http", "sqs"}:
+    raise ValueError("IDENTITY_SYNC_TRANSPORT deve ser http ou sqs.")
+IDENTITY_SYNC_QUEUE_NAME = os.environ.get("IDENTITY_SYNC_QUEUE_NAME", "vivamente-local-identity-sync")
+IDENTITY_SQS_ENDPOINT_URL = os.environ.get("AWS_ENDPOINT_URL", "")
+IDENTITY_SQS_REGION = os.environ.get("AWS_DEFAULT_REGION", "us-east-1")
+
 USE_TZ = True
 
 ALLOWED_ORIGINS = [
@@ -56,9 +64,17 @@ ALLOWED_ORIGINS = [
 FIREBASE_CREDENTIALS_PATH = os.environ.get(
     "FIREBASE_CREDENTIALS_PATH", ".secrets/firebase-service-account.json"
 )
+# Validade do cookie de refresh (segundos): a sessão sobrevive ao fechar o navegador por este
+# tempo e depois exige novo login. Padrão: 14 dias.
+REFRESH_COOKIE_MAX_AGE = int(os.environ.get("REFRESH_COOKIE_MAX_AGE", str(14 * 24 * 3600)))
+
 FIREBASE_WEB_API_KEY = os.environ.get("FIREBASE_WEB_API_KEY", "")
 
 RESEND_API_KEY = os.environ.get("RESEND_API_KEY", "")
+# Código por e-mail no login (ADR 0003). Desligado por enquanto; o Back precisa usar o mesmo valor.
+LOGIN_SECOND_FACTOR = os.environ.get("LOGIN_SECOND_FACTOR", "").lower() == "true"
+TURNSTILE_SITE_KEY = os.environ.get("TURNSTILE_SITE_KEY", "")
+TURNSTILE_SECRET_KEY = os.environ.get("TURNSTILE_SECRET_KEY", "")
 RESEND_FROM_EMAIL = os.environ.get(
     "RESEND_FROM_EMAIL", "nao-responda@vivamenteterapias.com.br"
 )
@@ -95,9 +111,14 @@ REST_FRAMEWORK = {
     # Nao usamos django.contrib.auth (identidade e 100% Firebase), entao
     # nao deixamos o DRF tentar importar django.contrib.auth.models.AnonymousUser.
     "UNAUTHENTICATED_USER": None,
+    # Proxies confiáveis na frente do serviço. 0 ignora X-Forwarded-For (senão o limite de
+    # tentativas de login é contornável trocando o cabeçalho). Atrás de 1 load balancer: 1.
+    "NUM_PROXIES": int(os.environ.get("NUM_PROXIES", "0")),
     "DEFAULT_THROTTLE_RATES": {
         "anon": "5/min",
+        "login_code": "10/min",
         "user": "20/min",
+        "refresh": "20/min",
     },
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
 }

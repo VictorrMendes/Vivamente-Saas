@@ -55,6 +55,16 @@ describe("movimento progressivo das páginas", () => {
     expect(cancel).toHaveBeenCalled();
   });
 
+  it("inicia a sequência da carta ao entrar na tela e para de observá-la", () => {
+    render(<PageMotion><section data-reveal="letter">Carta</section></PageMotion>);
+    const letter = screen.getByText("Carta");
+    expect(letter.classList.contains("letter-open")).toBe(false);
+    act(() => enter([entering(letter)], {} as IntersectionObserver));
+    expect(letter.classList.contains("letter-open")).toBe(true);
+    expect(unobserve).toHaveBeenCalledWith(letter);
+    expect(animate).not.toHaveBeenCalled();
+  });
+
   it("respeita movimento reduzido e cancela animações quando a preferência muda", () => {
     preference.matches = true;
     render(<PageMotion><section data-reveal>Sobre</section></PageMotion>);

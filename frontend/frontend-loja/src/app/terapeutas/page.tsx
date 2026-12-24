@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowUpRight, Search, UserRound } from "lucide-react";
+import { ArrowUpRight, Search } from "lucide-react";
 import { loadCatalogSpecialties, loadProfessionalsCatalog } from "@/lib/api/professionals-catalog";
 import { backendErrorMessage } from "@/lib/api/professionals";
 import { ProfessionalPortrait } from "@/components/professional-portrait";
+import { Armchair } from "@/components/armchair";
 import { LIMITS } from "@/lib/field-limits";
 
 export const metadata: Metadata = {
@@ -13,27 +14,31 @@ export const metadata: Metadata = {
 };
 
 type Props = {
-  searchParams: Promise<{ q?: string; page?: string; especialidade?: string }>;
+  searchParams: Promise<{ q?: string | string[]; page?: string | string[]; especialidade?: string | string[] }>;
 };
 
 export default async function TherapistsCatalogPage({ searchParams }: Props) {
-  const { q: qParam, page: pageParam, especialidade } = await searchParams;
-  // A URL é livre: o maxLength do input não vale pra quem monta o link na mão.
-  const q = qParam?.slice(0, LIMITS.search);
-  const page = Math.max(1, Number(pageParam) || 1);
-  const specialtyId = Number(especialidade) || undefined;
+  const params = await searchParams;
+  // A URL é livre: o maxLength do input não vale pra quem monta o link na mão, e um parâmetro
+  // repetido (?q=a&q=b) chega como lista. Só o primeiro valor conta, e o filtro é um id inteiro.
+  const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
+  const q = first(params.q)?.slice(0, LIMITS.search);
+  const page = Math.max(1, Math.floor(Number(first(params.page))) || 1);
+  const specialtyNumber = Number(first(params.especialidade));
+  const specialtyId = Number.isInteger(specialtyNumber) && specialtyNumber > 0 ? specialtyNumber : undefined;
+  const especialidade = specialtyId ? String(specialtyId) : undefined;
   const [result, specialties] = await Promise.all([
     loadProfessionalsCatalog({ page, search: q, specialty: specialtyId }),
     loadCatalogSpecialties(),
   ]);
 
   return (
+    <div className="mesa catalog-desk">
     <div className="landing-container catalog-page">
       <div className="catalog-header" data-reveal>
-        <p className="eyebrow"><span className="eyebrow-dot" /> REDE VIVAMENTE</p>
-        <h1 className="section-title">Conheça os<br /><em>terapeutas.</em></h1>
+        <h1 className="section-title">Conheça os<br />terapeutas.</h1>
         <p className="section-description">Cada profissional tem uma trajetória própria. Explore os perfis e encontre um caminho que faça sentido para você.</p>
-        <form className="catalog-search" role="search" action="/terapeutas">
+        <form className="papel catalog-search" role="search" action="/terapeutas">
           <Search size={18} aria-hidden />
           <label htmlFor="catalog-q" className="sr-only">Buscar por nome</label>
           <input id="catalog-q" type="search" name="q" maxLength={LIMITS.search} placeholder="Buscar por nome" defaultValue={q ?? ""} />
@@ -57,8 +62,8 @@ export default async function TherapistsCatalogPage({ searchParams }: Props) {
           {backendErrorMessage(result.reason)}
         </div>
       ) : result.catalog.data.length === 0 ? (
-        <div className="catalog-empty">
-          <UserRound size={27} strokeWidth={1.3} aria-hidden />
+        <div className="papel catalog-empty">
+          <Armchair />
           <h2>{q || specialtyId ? "Nenhum terapeuta encontrado" : "Nenhum terapeuta publicado no momento"}</h2>
           <p>{q || specialtyId ? "Tente ajustar a busca ou a especialidade, ou " : "Ainda não há perfis públicos para exibir. "}
             <Link href="/contato?interesse=atendimento">peça uma indicação diretamente à equipe <ArrowUpRight size={15} aria-hidden /></Link>.
@@ -69,8 +74,8 @@ export default async function TherapistsCatalogPage({ searchParams }: Props) {
           <ul className="catalog-grid">
             {result.catalog.data.map((professional) => (
               <li key={professional.slug} data-reveal>
-                <Link href={`/${professional.slug}`} className="catalog-card">
-                  <div className="catalog-card-portrait"><ProfessionalPortrait name={professional.full_name} photoUrl={professional.photo_url} /></div>
+                <Link href={`/${professional.slug}`} className="papel catalog-card">
+                  <div className="catalog-card-portrait"><ProfessionalPortrait name={professional.full_name} photoUrl={professional.photo_url} avatar={professional.avatar} /></div>
                   <h2>{professional.full_name}</h2>
                   {professional.registration && <p className="catalog-card-registration">{professional.registration}</p>}
                   {professional.specialties.length > 0 && (
@@ -97,6 +102,7 @@ export default async function TherapistsCatalogPage({ searchParams }: Props) {
           )}
         </>
       )}
+    </div>
     </div>
   );
 }

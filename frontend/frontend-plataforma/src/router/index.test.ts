@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
 import { router } from './index';
 import { useAuthStore } from '@/stores/auth';
+import { mockLogin } from '@/test/mockLogin';
 
 describe('router — guarda de autenticação e RBAC', () => {
   beforeEach(async () => {
@@ -59,7 +60,7 @@ describe('router — guarda de autenticação e RBAC', () => {
   });
 
   it('bloqueia acesso direto ao detalhe administrativo para terapeuta', async () => {
-    useAuthStore().mockLogin('THERAPIST');
+    mockLogin('THERAPIST');
     await router.push('/profissionais/1');
     expect(router.currentRoute.value.name).toBe('dashboard');
   });

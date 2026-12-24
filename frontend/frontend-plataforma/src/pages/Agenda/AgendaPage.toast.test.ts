@@ -4,8 +4,8 @@ import { createPinia, setActivePinia } from 'pinia';
 import { createMemoryHistory, createRouter } from 'vue-router';
 import AgendaPage from './AgendaPage.vue';
 import ToastHost from '@/components/ui/ToastHost.vue';
-import { useAuthStore } from '@/stores/auth';
 import { useToast } from '@/composables/useToast';
+import { mockLogin } from '@/test/mockLogin';
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 // Hoje: a agenda lista o dia selecionado (padrão: hoje).
@@ -17,7 +17,7 @@ const page = (data: unknown[]) => ({ data, pagination: { page: 1, per_page: 100,
 describe('AgendaPage — erros viram toast', () => {
   beforeEach(() => {
     setActivePinia(createPinia());
-    useAuthStore().mockLogin('THERAPIST');
+    mockLogin('THERAPIST');
     // v-calendar observa o tamanho do elemento; o jsdom não tem ResizeObserver.
     vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
   });

@@ -1,6 +1,7 @@
 from rest_framework import serializers
 
 from config.limits import MESSAGE_MAX
+from config.serializers import OwnerWriteMixin
 
 from apps.professionals.models import Professional
 from apps.services.models import Service
@@ -36,11 +37,8 @@ class LeadWriteSerializer(serializers.ModelSerializer):
         extra_kwargs = {"message": {"max_length": MESSAGE_MAX}}
 
 
-class LeadSelfWriteSerializer(LeadWriteSerializer):
-    """Terapeuta gerencia os proprios leads; `professional` fica read-only (forcado na view)."""
-
-    class Meta(LeadWriteSerializer.Meta):
-        read_only_fields = LeadWriteSerializer.Meta.read_only_fields + ["professional"]
+class LeadSelfWriteSerializer(OwnerWriteMixin, LeadWriteSerializer):
+    pass
 
 
 class LeadStatusSerializer(serializers.ModelSerializer):

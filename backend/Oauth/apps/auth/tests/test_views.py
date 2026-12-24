@@ -1,7 +1,8 @@
+import re
 from unittest.mock import patch
 
 from django.core.cache import cache
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
 
 from apps.audit.models import OauthAuditLog
@@ -20,20 +21,20 @@ class RegisterViewTests(TestCase):
         self.therapist = OauthUser.objects.create(
             firebase_uid="therapist_uid", email="ana@x.com", role="THERAPIST"
         )
-        sync_patcher = patch("apps.auth.views.back_sync.enqueue_identity_event")
+        sync_patcher = patch("apps.auth.back_sync.enqueue_identity_event")
         self.mock_enqueue_identity_event = sync_patcher.start()
         self.addCleanup(sync_patcher.stop)
 
     def _authenticate_as(self, user):
         patcher = patch(
             "apps.auth.services.verify_id_token",
-            return_value={"uid": user.firebase_uid},
+            return_value={"uid": user.firebase_uid, "vm_2fa": True},
         )
         patcher.start()
         self.addCleanup(patcher.stop)
         self.client.credentials(HTTP_AUTHORIZATION="Bearer fake-token")
 
-    @patch("apps.auth.views.services.create_user")
+    @patch("apps.auth.services.create_user")
     def test_admin_can_register_user(self, mock_create_user):
         self._authenticate_as(self.admin)
         mock_create_user.return_value = OauthUser(
@@ -72,13 +73,19 @@ class RegisterViewTests(TestCase):
 
 class LoginViewTests(TestCase):
     def setUp(self):
+        captcha_off = patch("apps.auth.captcha.captcha_required", return_value=False)
+        captcha_off.start()
+        self.addCleanup(captcha_off.stop)
         self.client = APIClient()
         self.user = OauthUser.objects.create(
             firebase_uid="uid_123", email="ana@x.com", role="THERAPIST"
         )
 
-    @patch("apps.auth.views.services.login_with_password")
-    def test_successful_login_creates_session_and_audit_log(self, mock_login):
+    @override_settings(LOGIN_SECOND_FACTOR=True)
+    @patch("apps.auth.services.sign_in_after_second_factor")
+    @patch("resend.Emails.send")
+    @patch("apps.auth.services.login_with_password")
+    def test_successful_login_creates_session_and_audit_log(self, mock_login, send, sign_in):
         mock_login.return_value = {
             "idToken": "id-token",
             "refreshToken": "refresh-token",
@@ -86,10 +93,16 @@ class LoginViewTests(TestCase):
             "firebase_uid": "uid_123",
         }
 
-        response = self.client.post(
+        sign_in.return_value = {"idToken": "id-token", "refreshToken": "refresh-token", "expiresIn": 3600}
+        challenge = self.client.post(
             "/oauth/v1/login",
             {"email": "ana@x.com", "password": "senha123"},
             format="json",
+        ).data["data"]["challengeId"]
+        code = re.search(r"<strong>(\d{6})</strong>", send.call_args.args[0]["html"]).group(1)
+
+        response = self.client.post(
+            "/oauth/v1/login/verify", {"challengeId": challenge, "code": code}, format="json"
         )
 
         self.assertEqual(response.status_code, 200)
@@ -102,7 +115,7 @@ class LoginViewTests(TestCase):
         self.assertEqual(OauthSession.objects.count(), 1)
         self.assertEqual(OauthAuditLog.objects.filter(event="login").count(), 1)
 
-    @patch("apps.auth.views.services.login_with_password")
+    @patch("apps.auth.services.login_with_password")
     def test_wrong_password_returns_401_and_logs_failure(self, mock_login):
         mock_login.side_effect = services.FirebaseAuthError(
             "E-mail ou senha incorretos."
@@ -119,7 +132,7 @@ class LoginViewTests(TestCase):
             OauthAuditLog.objects.filter(event="login_failed").count(), 1
         )
 
-    @patch("apps.auth.views.services.login_with_password")
+    @patch("apps.auth.services.login_with_password")
     def test_deactivated_user_cannot_login(self, mock_login):
         self.user.active = False
         self.user.save(update_fields=["active"])
@@ -138,7 +151,7 @@ class LoginViewTests(TestCase):
 
         self.assertEqual(response.status_code, 401)
 
-    @patch("apps.auth.views.services.login_with_password")
+    @patch("apps.auth.services.login_with_password")
     def test_firebase_user_without_local_mirror_returns_401_and_logs_audit(
         self, mock_login
     ):
@@ -171,7 +184,7 @@ class MeViewTests(TestCase):
     def _authenticate(self):
         patcher = patch(
             "apps.auth.services.verify_id_token",
-            return_value={"uid": self.user.firebase_uid},
+            return_value={"uid": self.user.firebase_uid, "vm_2fa": True},
         )
         patcher.start()
         self.addCleanup(patcher.stop)
@@ -199,7 +212,7 @@ class LogoutViewTests(TestCase):
         )
         patcher = patch(
             "apps.auth.services.verify_id_token",
-            return_value={"uid": self.user.firebase_uid},
+            return_value={"uid": self.user.firebase_uid, "vm_2fa": True},
         )
         patcher.start()
         self.addCleanup(patcher.stop)
@@ -214,7 +227,7 @@ class LogoutViewTests(TestCase):
         self.assertEqual(cookie.value, "")
         self.assertEqual(cookie["max-age"], 0)
 
-    @patch("apps.auth.views.services.revoke_refresh_tokens")
+    @patch("apps.auth.services.revoke_refresh_tokens")
     def test_logout_all_devices_revokes_tokens(self, mock_revoke):
         response = self.client.post(
             "/oauth/v1/logout", {"allDevices": True}, format="json"
@@ -222,6 +235,35 @@ class LogoutViewTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         mock_revoke.assert_called_once_with("uid_123")
+
+    @patch("apps.auth.services.verify_id_token", side_effect=services.FirebaseAuthError("Token expirado."))
+    def test_expired_token_still_clears_cookie_without_authenticating_user(self, mock_verify):
+        response = self.client.post("/oauth/v1/logout", {}, format="json")
+        self.assertEqual(response.status_code, 200)
+        cookie = response.cookies["refresh_token"]
+        self.assertEqual((cookie.value, cookie["max-age"], cookie["path"]), ("", 0, "/oauth/v1/refresh"))
+        self.assertIsNone(OauthAuditLog.objects.get(event="logout").user_id)
+        self.assertEqual(self.client.get("/oauth/v1/me").status_code, 401)
+
+    def test_logout_without_bearer_clears_cookie(self):
+        self.client.credentials()
+        response = self.client.post("/oauth/v1/logout", {}, format="json")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.cookies["refresh_token"]["max-age"], 0)
+
+    @patch("apps.auth.services.revoke_refresh_tokens")
+    @patch("apps.auth.services.verify_id_token", side_effect=services.FirebaseAuthError("Token expirado."))
+    def test_expired_token_cannot_revoke_other_devices(self, mock_verify, mock_revoke):
+        response = self.client.post("/oauth/v1/logout", {"allDevices": True}, format="json")
+        self.assertEqual(response.status_code, 401)
+        mock_revoke.assert_not_called()
+        self.assertEqual(response.cookies["refresh_token"]["max-age"], 0)
+
+    @patch("apps.auth.services.revoke_refresh_tokens", side_effect=ExternalServiceError("Indisponível"))
+    def test_revocation_failure_still_clears_local_cookie(self, mock_revoke):
+        response = self.client.post("/oauth/v1/logout", {"allDevices": True}, format="json")
+        self.assertEqual(response.status_code, 502)
+        self.assertEqual(response.cookies["refresh_token"]["max-age"], 0)
 
 
 class RefreshViewTests(TestCase):
@@ -236,7 +278,7 @@ class RefreshViewTests(TestCase):
             self.client.cookies["refresh_token"] = cookie_value
         return self.client.post("/oauth/v1/refresh", {}, format="json")
 
-    @patch("apps.auth.views.services.refresh_id_token")
+    @patch("apps.auth.services.refresh_id_token")
     def test_returns_new_id_token_and_reemits_rotated_cookie(self, mock_refresh):
         mock_refresh.return_value = {
             "idToken": "new-id-token",
@@ -261,7 +303,7 @@ class RefreshViewTests(TestCase):
 
         self.assertEqual(response.status_code, 401)
 
-    @patch("apps.auth.views.services.refresh_id_token")
+    @patch("apps.auth.services.refresh_id_token")
     def test_invalid_refresh_token_returns_401(self, mock_refresh):
         mock_refresh.side_effect = services.FirebaseAuthError(
             "Refresh token invalido."
@@ -271,7 +313,7 @@ class RefreshViewTests(TestCase):
 
         self.assertEqual(response.status_code, 401)
 
-    @patch("apps.auth.views.services.refresh_id_token")
+    @patch("apps.auth.services.refresh_id_token")
     def test_deactivated_user_cannot_refresh(self, mock_refresh):
         self.user.active = False
         self.user.save(update_fields=["active"])
@@ -286,7 +328,7 @@ class RefreshViewTests(TestCase):
 
         self.assertEqual(response.status_code, 401)
 
-    @patch("apps.auth.views.services.refresh_id_token")
+    @patch("apps.auth.services.refresh_id_token")
     def test_removed_user_cannot_refresh(self, mock_refresh):
         mock_refresh.return_value = {
             "idToken": "new-id-token",
@@ -308,7 +350,7 @@ class LoginThrottleTests(TestCase):
     def tearDown(self):
         cache.clear()
 
-    @patch("apps.auth.views.services.login_with_password")
+    @patch("apps.auth.services.login_with_password")
     def test_sixth_login_attempt_in_a_minute_is_throttled(self, mock_login):
         mock_login.side_effect = services.FirebaseAuthError("bad creds")
 
@@ -334,7 +376,7 @@ class EmailVerifyViewTests(TestCase):
             firebase_uid="uid_123", email="ana@x.com", role="THERAPIST"
         )
 
-    @patch("apps.auth.views.services.confirm_email_verification")
+    @patch("apps.auth.services.confirm_email_verification")
     def test_confirms_verification_and_logs_audit(self, mock_confirm):
         mock_confirm.return_value = "ana@x.com"
 
@@ -347,7 +389,7 @@ class EmailVerifyViewTests(TestCase):
             OauthAuditLog.objects.filter(event="email_verified").count(), 1
         )
 
-    @patch("apps.auth.views.services.confirm_email_verification")
+    @patch("apps.auth.services.confirm_email_verification")
     def test_invalid_code_returns_400(self, mock_confirm):
         mock_confirm.side_effect = services.FirebaseAuthError("codigo invalido")
 
@@ -366,14 +408,14 @@ class EmailResendViewTests(TestCase):
         )
         patcher = patch(
             "apps.auth.services.verify_id_token",
-            return_value={"uid": self.user.firebase_uid},
+            return_value={"uid": self.user.firebase_uid, "vm_2fa": True},
         )
         patcher.start()
         self.addCleanup(patcher.stop)
         self.client.credentials(HTTP_AUTHORIZATION="Bearer fake-token")
 
-    @patch("apps.auth.views.emails.send_verification_email")
-    @patch("apps.auth.views.services.generate_email_verification_link")
+    @patch("apps.auth.emails.send_verification_email")
+    @patch("apps.auth.services.generate_email_verification_link")
     def test_generates_link_and_sends_email(self, mock_generate, mock_send):
         mock_generate.return_value = "https://link/verify"
 
@@ -392,6 +434,9 @@ class EmailResendViewTests(TestCase):
 
 class PasswordForgotViewTests(TestCase):
     def setUp(self):
+        captcha_off = patch("apps.auth.captcha.captcha_required", return_value=False)
+        captcha_off.start()
+        self.addCleanup(captcha_off.stop)
         self.client = APIClient()
         cache.clear()
         self.user = OauthUser.objects.create(
@@ -401,8 +446,8 @@ class PasswordForgotViewTests(TestCase):
     def tearDown(self):
         cache.clear()
 
-    @patch("apps.auth.views.emails.send_password_reset_email")
-    @patch("apps.auth.views.services.generate_password_reset_link")
+    @patch("apps.auth.emails.send_password_reset_email")
+    @patch("apps.auth.services.generate_password_reset_link")
     def test_existing_email_sends_reset_link(self, mock_generate, mock_send):
         mock_generate.return_value = "https://link/reset"
 
@@ -413,8 +458,8 @@ class PasswordForgotViewTests(TestCase):
         self.assertEqual(response.status_code, 200)
         mock_send.assert_called_once_with("ana@x.com", "https://link/reset")
 
-    @patch("apps.auth.views.emails.send_password_reset_email")
-    @patch("apps.auth.views.services.generate_password_reset_link")
+    @patch("apps.auth.emails.send_password_reset_email")
+    @patch("apps.auth.services.generate_password_reset_link")
     def test_unknown_email_still_returns_success_without_sending(
         self, mock_generate, mock_send
     ):
@@ -436,7 +481,7 @@ class PasswordResetViewTests(TestCase):
             firebase_uid="uid_123", email="ana@x.com", role="THERAPIST"
         )
 
-    @patch("apps.auth.views.services.confirm_password_reset")
+    @patch("apps.auth.services.confirm_password_reset")
     def test_resets_password_and_logs_audit(self, mock_confirm):
         mock_confirm.return_value = "ana@x.com"
 
@@ -451,7 +496,7 @@ class PasswordResetViewTests(TestCase):
             OauthAuditLog.objects.filter(event="password_reset").count(), 1
         )
 
-    @patch("apps.auth.views.services.confirm_password_reset")
+    @patch("apps.auth.services.confirm_password_reset")
     def test_invalid_token_returns_400(self, mock_confirm):
         mock_confirm.side_effect = services.FirebaseAuthError("codigo invalido")
 
@@ -475,13 +520,13 @@ class UserListViewTests(TestCase):
         )
         patcher = patch(
             "apps.auth.services.verify_id_token",
-            return_value={"uid": self.admin.firebase_uid},
+            return_value={"uid": self.admin.firebase_uid, "vm_2fa": True},
         )
         patcher.start()
         self.addCleanup(patcher.stop)
         self.client.credentials(HTTP_AUTHORIZATION="Bearer fake-token")
 
-        sync_patcher = patch("apps.auth.views.back_sync.enqueue_identity_event")
+        sync_patcher = patch("apps.auth.back_sync.enqueue_identity_event")
         sync_patcher.start()
         self.addCleanup(sync_patcher.stop)
 
@@ -492,7 +537,7 @@ class UserListViewTests(TestCase):
         self.assertEqual(response.data["pagination"]["total"], 2)
         self.assertEqual(response.data["pagination"]["per_page"], 20)
 
-    @patch("apps.auth.views.services.create_user")
+    @patch("apps.auth.services.create_user")
     def test_creates_user(self, mock_create_user):
         mock_create_user.return_value = OauthUser(
             firebase_uid="new_uid", email="nova@x.com", role="THERAPIST"
@@ -519,13 +564,13 @@ class UserDetailViewTests(TestCase):
         )
         patcher = patch(
             "apps.auth.services.verify_id_token",
-            return_value={"uid": self.admin.firebase_uid},
+            return_value={"uid": self.admin.firebase_uid, "vm_2fa": True},
         )
         patcher.start()
         self.addCleanup(patcher.stop)
         self.client.credentials(HTTP_AUTHORIZATION="Bearer fake-token")
 
-        sync_patcher = patch("apps.auth.views.back_sync.enqueue_identity_event")
+        sync_patcher = patch("apps.auth.back_sync.enqueue_identity_event")
         sync_patcher.start()
         self.addCleanup(sync_patcher.stop)
 
@@ -535,8 +580,8 @@ class UserDetailViewTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data["data"]["email"], "ana@x.com")
 
-    @patch("apps.auth.views.services.revoke_refresh_tokens")
-    @patch("apps.auth.views.services.set_user_disabled")
+    @patch("apps.auth.services.revoke_refresh_tokens")
+    @patch("apps.auth.services.set_user_disabled")
     def test_deactivates_user(self, mock_set_disabled, mock_revoke):
         response = self.client.patch(
             f"/oauth/v1/users/{self.therapist.firebase_uid}",
@@ -548,8 +593,8 @@ class UserDetailViewTests(TestCase):
         self.therapist.refresh_from_db()
         self.assertFalse(self.therapist.active)
 
-    @patch("apps.auth.views.services.revoke_refresh_tokens")
-    @patch("apps.auth.views.services.set_user_disabled")
+    @patch("apps.auth.services.revoke_refresh_tokens")
+    @patch("apps.auth.services.set_user_disabled")
     def test_deactivating_disables_and_revokes_on_firebase(
         self, mock_set_disabled, mock_revoke
     ):
@@ -564,8 +609,8 @@ class UserDetailViewTests(TestCase):
         )
         mock_revoke.assert_called_once_with("therapist_uid")
 
-    @patch("apps.auth.views.services.revoke_refresh_tokens")
-    @patch("apps.auth.views.services.set_user_disabled")
+    @patch("apps.auth.services.revoke_refresh_tokens")
+    @patch("apps.auth.services.set_user_disabled")
     def test_reactivating_enables_on_firebase_without_revoking(
         self, mock_set_disabled, mock_revoke
     ):
@@ -583,7 +628,7 @@ class UserDetailViewTests(TestCase):
         )
         mock_revoke.assert_not_called()
 
-    @patch("apps.auth.views.services.set_user_disabled")
+    @patch("apps.auth.services.set_user_disabled")
     def test_active_change_failure_logs_audit_and_reraises(
         self, mock_set_disabled
     ):
@@ -605,8 +650,8 @@ class UserDetailViewTests(TestCase):
         self.therapist.refresh_from_db()
         self.assertTrue(self.therapist.active)
 
-    @patch("apps.auth.views.services.revoke_refresh_tokens")
-    @patch("apps.auth.views.services.set_user_disabled")
+    @patch("apps.auth.services.revoke_refresh_tokens")
+    @patch("apps.auth.services.set_user_disabled")
     def test_deactivates_user_logs_audit_event(
         self, mock_set_disabled, mock_revoke
     ):
@@ -620,7 +665,7 @@ class UserDetailViewTests(TestCase):
             OauthAuditLog.objects.filter(event="user_deactivated").count(), 1
         )
 
-    @patch("apps.auth.views.services.delete_user")
+    @patch("apps.auth.services.delete_user")
     def test_deletes_user(self, mock_delete):
         response = self.client.delete(
             f"/oauth/v1/users/{self.therapist.firebase_uid}"
@@ -633,7 +678,7 @@ class UserDetailViewTests(TestCase):
         )
 
     def test_deletes_user_logs_audit_event(self):
-        with patch("apps.auth.views.services.delete_user"):
+        with patch("apps.auth.services.delete_user"):
             self.client.delete(
                 f"/oauth/v1/users/{self.therapist.firebase_uid}"
             )
@@ -656,7 +701,7 @@ class RoleListViewTests(TestCase):
         )
         patcher = patch(
             "apps.auth.services.verify_id_token",
-            return_value={"uid": self.user.firebase_uid},
+            return_value={"uid": self.user.firebase_uid, "vm_2fa": True},
         )
         patcher.start()
         self.addCleanup(patcher.stop)
@@ -680,17 +725,17 @@ class UserRoleUpdateViewTests(TestCase):
         )
         patcher = patch(
             "apps.auth.services.verify_id_token",
-            return_value={"uid": self.admin.firebase_uid},
+            return_value={"uid": self.admin.firebase_uid, "vm_2fa": True},
         )
         patcher.start()
         self.addCleanup(patcher.stop)
         self.client.credentials(HTTP_AUTHORIZATION="Bearer fake-token")
 
-        sync_patcher = patch("apps.auth.views.back_sync.enqueue_identity_event")
+        sync_patcher = patch("apps.auth.back_sync.enqueue_identity_event")
         sync_patcher.start()
         self.addCleanup(sync_patcher.stop)
 
-    @patch("apps.auth.views.services.set_user_role")
+    @patch("apps.auth.services.set_user_role")
     def test_updates_role_and_logs_audit(self, mock_set_role):
         response = self.client.patch(
             f"/oauth/v1/users/{self.therapist.firebase_uid}/role",
@@ -724,13 +769,13 @@ class TokenRevokeViewTests(TestCase):
         )
         patcher = patch(
             "apps.auth.services.verify_id_token",
-            return_value={"uid": self.user.firebase_uid},
+            return_value={"uid": self.user.firebase_uid, "vm_2fa": True},
         )
         patcher.start()
         self.addCleanup(patcher.stop)
         self.client.credentials(HTTP_AUTHORIZATION="Bearer fake-token")
 
-    @patch("apps.auth.views.services.revoke_refresh_tokens")
+    @patch("apps.auth.services.revoke_refresh_tokens")
     def test_revokes_current_user_tokens(self, mock_revoke):
         response = self.client.post("/oauth/v1/tokens/revoke", {}, format="json")
 

@@ -35,8 +35,7 @@ class AuditLogAccessTests(AuthenticatedAPITestCase):
 
 
 class AuditEventsRecordedTests(AuthenticatedAPITestCase):
-    """Confirma que eventos relevantes (docs/back.md secao 11: "auditoria
-    gravando eventos relevantes") realmente geram um AuditLog, nao so que
+    """Confirma que eventos relevantes realmente geram um AuditLog, nao so que
     o endpoint de leitura existe."""
 
     def setUp(self):

@@ -11,6 +11,7 @@ const STATUS_AFTER_ACTION: Record<AppointmentAction, AppointmentStatus> = {
   complete: 'COMPLETED',
   start: 'IN_PROGRESS',
   reopen: 'PENDING',
+  'no-show': 'NO_SHOW',
 };
 
 // O Back serializa price como string decimal (ou null), igual em Services/Packages/Payments.
@@ -42,13 +43,29 @@ export interface AppointmentsQuery {
 }
 
 /** Busca todas as páginas do mês exibido — nunca descarta agendamentos silenciosamente além da 1ª página. */
-async function fetchAppointmentsForMonth(params: AppointmentsQuery): Promise<Appointment[]> {
-  const from = new Date(params.year, params.month - 1, 1);
-  const to = new Date(params.year, params.month, 0);
-  const query = new URLSearchParams({ from: startOfMonth(from), to: endOfMonth(to), per_page: '100' });
+function fetchAppointmentsForMonth(params: AppointmentsQuery): Promise<Appointment[]> {
+  const month = new Date(params.year, params.month - 1, 1);
+  const query = new URLSearchParams({ starts_from: startOfMonth(month), starts_to: endOfMonth(month) });
   if (params.status) query.set('status', params.status);
   if (params.client) query.set('client', String(params.client));
+  return fetchAllAppointments(query);
+}
 
+/** Todos os atendimentos entre duas datas (YYYY-MM-DD, inclusive). */
+export function fetchAppointmentsBetween(from: string, to: string): Promise<Appointment[]> {
+  return fetchAllAppointments(new URLSearchParams({ starts_from: from, starts_to: to }));
+}
+
+/** Última sessão do cliente que valeu (ignora canceladas/recusadas): base para preencher a próxima. */
+export async function fetchLastAppointment(clientId: number): Promise<Appointment | undefined> {
+  const query = new URLSearchParams({ client: String(clientId), ordering: '-starts_at', per_page: '10' });
+  const res = await backApi<PaginatedEnvelope<Appointment>>(`/api/v1/appointments?${query}`);
+  const last = res.data.find((a) => a.status !== 'CANCELLED' && a.status !== 'DECLINED');
+  return last && parsePrice(last);
+}
+
+async function fetchAllAppointments(query: URLSearchParams): Promise<Appointment[]> {
+  query.set('per_page', '100');
   const all: Appointment[] = [];
   let page = 1;
   let totalPages = 1;
@@ -73,21 +90,30 @@ export function useAppointments() {
   const saving = ref(false);
   const saveError = ref<string | null>(null);
 
+  // Cargas se sobrepõem (troca de mês, filtro, atualização a cada 30 s): só a mais recente vale,
+  // senão uma resposta lenta do mês anterior sobrescreve o mês que a tela já mostra. Uma escrita
+  // (criar, editar, mudar status) também invalida as cargas em voo: elas trariam o estado anterior.
+  let loadVersion = 0;
+
   async function load(params: AppointmentsQuery) {
+    const version = ++loadVersion;
     loading.value = true;
     error.value = null;
     const delayTimer = setTimeout(() => {
-      if (loading.value) showLoading.value = true;
+      if (loading.value && version === loadVersion) showLoading.value = true;
     }, 300);
 
     try {
-      appointments.value = await fetchAppointmentsForMonth(params);
+      const loaded = await fetchAppointmentsForMonth(params);
+      if (version === loadVersion) appointments.value = loaded;
     } catch {
-      error.value = 'Não foi possível carregar a agenda. Tente novamente em instantes.';
+      if (version === loadVersion) error.value = 'Não foi possível carregar a agenda. Tente novamente em instantes.';
     } finally {
       clearTimeout(delayTimer);
-      loading.value = false;
-      showLoading.value = false;
+      if (version === loadVersion) {
+        loading.value = false;
+        showLoading.value = false;
+      }
     }
   }
 
@@ -96,6 +122,7 @@ export function useAppointments() {
     pendingActionId.value = id;
     try {
       await backApi<void>(`/api/v1/appointments/${id}/${action}`, { method: 'PATCH' });
+      loadVersion += 1;
       const target = appointments.value.find((a) => a.id === id);
       if (target) target.status = STATUS_AFTER_ACTION[action];
       return true;
@@ -117,6 +144,7 @@ export function useAppointments() {
         method: 'POST',
         body: JSON.stringify(toWirePrice(appt)),
       });
+      loadVersion += 1;
       appointments.value.push(parsePrice(res.data));
       return true;
     } catch (err) {
@@ -135,6 +163,7 @@ export function useAppointments() {
         method: 'PATCH',
         body: JSON.stringify(toWirePrice(patch)),
       });
+      loadVersion += 1;
       const index = appointments.value.findIndex((a) => a.id === id);
       if (index !== -1) appointments.value[index] = parsePrice(res.data);
       return true;

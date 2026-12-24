@@ -3,7 +3,7 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { createMemoryHistory, createRouter } from 'vue-router';
 import ProfissionaisPage from './ProfissionaisPage.vue';
-import { useAuthStore } from '@/stores/auth';
+import { mockLogin } from '@/test/mockLogin';
 
 function buildRouter() {
   return createRouter({
@@ -34,7 +34,7 @@ function stubFetch(userSearchCalls: { count: number }) {
 
 async function renderPage(path = '/profissionais') {
   setActivePinia(createPinia());
-  useAuthStore().mockLogin('ADMIN');
+  mockLogin('ADMIN');
   const router = buildRouter();
   router.push(path);
   await router.isReady();
@@ -63,6 +63,20 @@ describe('ProfissionaisPage — busca de conta por e-mail', () => {
     expect(wrapper.text()).toContain('Selecionado: ana@teste.com');
     const submit = wrapper.find('button[type="submit"]');
     expect(submit.attributes('disabled')).toBeUndefined();
+  });
+
+  it('só oferece contas ativas de terapeuta (o Back recusa ADMIN e inativo)', async () => {
+    const fetchMock = stubFetch({ count: 0 });
+    vi.stubGlobal('fetch', fetchMock);
+    const wrapper = await renderPage();
+    await wrapper.find('button').trigger('click'); // "+ Novo profissional"
+
+    await wrapper.find('#prof-user-search').setValue('ana');
+    await vi.waitFor(() => expect(fetchMock.mock.calls.some(([u]) => String(u).includes('/api/v1/users'))).toBe(true));
+
+    const url = new URL(String(fetchMock.mock.calls.find(([u]) => String(u).includes('/api/v1/users'))![0]), 'http://x');
+    expect(url.searchParams.get('role')).toBe('THERAPIST');
+    expect(url.searchParams.get('active')).toBe('true');
   });
 
   it('pré-preenche e-mail/nome vindos da fila institucional via query string', async () => {

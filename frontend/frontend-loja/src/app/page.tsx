@@ -1,6 +1,22 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowDown, ArrowRight, ArrowUpRight, CalendarDays, HeartHandshake, Leaf, MessageCircle, UserRound } from "lucide-react";
+import { ArrowUpRight, MessageCircle } from "lucide-react";
+import { Armchair } from "@/components/armchair";
+import { FeaturedTherapists } from "@/components/featured-therapists";
+import { HomeHero } from "@/components/home-hero";
+import { LetterBranch, Postmark } from "@/components/letter";
+import { loadProfessionalsCatalog } from "@/lib/api/professionals-catalog";
+
+// Os retratos vêm do Back; a página é refeita no máximo a cada minuto.
+export const revalidate = 60;
+
+/** Os quatro cadastros mais recentes. Sem resposta, a home fica sem a seção, e não fora do ar. */
+async function loadFeatured() {
+  const result = await loadProfessionalsCatalog({ page: 1 });
+  if (result.ok) return result.catalog.data.slice(0, 4);
+  console.error(`[home] seção "Quem atende" oculta: catálogo ${result.reason}`);
+  return [];
+}
 
 export const metadata: Metadata = {
   title: { absolute: "VivaMente Terapias | Conexões que acolhem" },
@@ -21,76 +37,79 @@ const questions = [
   { question: "Sou terapeuta. Como posso fazer parte?", answer: "Apresente seu trabalho à equipe VivaMente para conhecer as possibilidades de participação. O interesse em fazer parte é diferente de uma solicitação de atendimento como paciente." },
 ];
 
-export default function Home() {
+export default async function Home() {
+  const featured = await loadFeatured();
   return (
     <div className="company-landing">
-      <section className="landing-container company-hero" aria-labelledby="company-title">
-        <div className="company-hero-copy" data-reveal>
-          <p className="eyebrow"><span className="eyebrow-dot" /> VIVAMENTE TERAPIAS</p>
-          <h1 id="company-title" className="hero-title">Cuidar começa<br />com uma boa<br /><em>conexão.</em></h1>
-          <p className="hero-description">Entre quem busca acolhimento e quem escolheu cuidar, existe um encontro. A VivaMente ajuda esse encontro a acontecer.</p>
-          <div className="landing-actions">
-            <a className="landing-button" href="#para-voce">Busco atendimento <ArrowUpRight size={18} aria-hidden /></a>
-            <a className="landing-text-link" href="#para-terapeutas">Sou terapeuta <ArrowRight size={17} aria-hidden /></a>
-          </div>
-          <a className="hero-explore" href="#a-vivamente"><ArrowDown size={16} aria-hidden /> Conheça o nosso propósito</a>
-        </div>
-        <div className="connection-art" aria-hidden="true" data-reveal>
-          <div className="connection-art-grid" />
-          <span className="art-caption">PESSOAS, ANTES DE TUDO.</span>
-          <div className="connection-arches"><span /><span /></div>
-          <div className="art-message">Escuta.<br />Encontro.<br /><em>Cuidado.</em></div>
-          <div className="art-bottom"><span>Há espaço para<br />a sua história.</span><Leaf size={30} strokeWidth={1.1} /></div>
-        </div>
-      </section>
+      <HomeHero />
 
-      <section id="a-vivamente" className="company-purpose section-anchor" aria-labelledby="purpose-title">
-        <div className="landing-container purpose-layout" data-reveal>
-          <p className="eyebrow">NOSSO PROPÓSITO</p>
-          <div>
-            <h2 id="purpose-title" className="section-title">Pessoas que precisam de cuidado.<br /><span className="text-text-muted">Pessoas que fazem do cuidado seu trabalho.</span></h2>
-            <div className="purpose-description"><p>A VivaMente conecta essas histórias. Somos uma empresa que aproxima pessoas e profissionais da área terapêutica, com uma presença digital que torna esse primeiro encontro mais simples.</p><p>De um lado, um caminho para buscar atendimento. Do outro, espaço para apresentar seu trabalho e organizar novas conexões.</p></div>
+      <section id="a-vivamente" className="company-purpose mesa section-anchor" aria-labelledby="purpose-title">
+        <div className="landing-container letter-stack" data-reveal="letter">
+          <div className="papel carta">
+            <span className="selo selo-marca" aria-hidden="true"><span className="brand-symbol"><span /><span /></span></span>
+            <Postmark className="letter-postmark" />
+            <h2 id="purpose-title" className="section-title">Cuidar também é conectar.</h2>
+            <div className="purpose-description">
+              <p>Toda pessoa tem uma história. E toda história merece ser escutada.</p>
+              <p>Na VivaMente, aproximamos quem busca acolhimento de quem escolheu cuidar. Criamos um espaço para que esse encontro aconteça de forma simples, humana e respeitosa.</p>
+            </div>
+            <p className="letter-signoff">Com carinho,</p>
+            <svg className="letter-signature" viewBox="0 0 218 58" role="img" aria-label="VivaMente">
+              <path pathLength="1" d="M4 21C23 -1 22 12 20 42Q34 13 46 5" />
+              <path pathLength="1" d="M41 26C29 49 44 40 51 25C48 51 67 32 64 24C61 30 68 30 78 25C70 27 64 42 71 40Q76 39 83 25C74 47 86 42 97 26C110 7 114 2 110 14L101 40Q122 10 126 10L119 38C133 18 149 0 143 14C129 48 137 42 149 34C163 22 152 22 147 32C141 45 155 42 168 25L162 40Q185 12 177 32C169 50 188 31 198 13C186 32 179 50 198 34C210 22 199 23 195 34C191 45 205 40 214 32" />
+              <path pathLength="1" d="M44 19l1-2M181 24l26-4M52 51Q123 41 188 48" />
+            </svg>
+            <LetterBranch className="letter-branch" />
           </div>
         </div>
       </section>
 
-      <section id="para-voce" className="landing-container audience-section section-anchor" aria-labelledby="patient-title">
-        <div className="audience-intro" data-reveal>
-          <span className="section-symbol"><HeartHandshake size={25} strokeWidth={1.4} aria-hidden /></span>
-          <p className="eyebrow">PARA QUEM BUSCA ATENDIMENTO</p>
-          <h2 id="patient-title" className="section-title">O primeiro passo<br />não precisa ser<br /><em>sozinho.</em></h2>
-          <p className="section-description">Cada pessoa chega com uma história. Se você procura uma consulta e ainda não sabe com quem conversar, a VivaMente pode ajudar a conhecer os profissionais da nossa rede.</p>
-          <Link href="/contato?interesse=atendimento" className="landing-button">Quero uma indicação <ArrowUpRight size={18} aria-hidden /></Link>
-        </div>
-        <ol id="como-funciona" className="patient-steps section-anchor">
-          {patientSteps.map((step, index) => (
-            <li key={step.title} data-reveal><span className="step-number">0{index + 1}</span><div><h3>{step.title}</h3><p>{step.text}</p></div></li>
-          ))}
-          <li className="steps-note"><MessageCircle size={18} aria-hidden /><p>Um pedido de atendimento abre uma conversa. A consulta é confirmada depois, com o profissional.</p></li>
-        </ol>
-      </section>
+      <FeaturedTherapists professionals={featured} />
 
-      <section id="para-terapeutas" className="therapist-invitation section-anchor" aria-labelledby="therapist-title">
-        <div className="landing-container invitation-layout" data-reveal>
-          <div>
-            <p className="eyebrow">PARA QUEM ESCOLHEU CUIDAR</p>
-            <h2 id="therapist-title" className="section-title">Seu trabalho merece<br /><em>novas conexões.</em></h2>
-            <p className="section-description">Você é terapeuta e se identifica com o propósito da VivaMente? Conheça uma rede que aproxima seu trabalho de quem está buscando atendimento.</p>
-            <Link href="/contato?interesse=terapeuta" className="landing-button landing-button-light">Quero fazer parte <ArrowUpRight size={18} aria-hidden /></Link>
+      <section id="para-voce" className="mesa mesa-funda section-anchor" aria-labelledby="patient-title">
+        <div className="landing-container audience-section">
+          <div className="audience-intro" data-reveal>
+            <h2 id="patient-title" className="section-title">O primeiro passo<br />não precisa ser<br />sozinho.</h2>
+            <p className="section-description">Cada pessoa chega com uma história. Se você procura uma consulta e ainda não sabe com quem conversar, a VivaMente pode ajudar a conhecer os profissionais da nossa rede.</p>
+            <Link href="/contato?interesse=atendimento" className="landing-button">Quero uma indicação <ArrowUpRight size={18} aria-hidden /></Link>
+            <p className="nota"><MessageCircle size={18} aria-hidden /> Um pedido de atendimento abre uma conversa. A consulta é confirmada depois, com o profissional.</p>
           </div>
-          <div className="invitation-features">
-            <div><UserRound size={23} strokeWidth={1.4} aria-hidden /><h3>Um espaço para sua identidade</h3><p>Uma página própria para apresentar sua trajetória, suas especialidades e seus serviços.</p></div>
-            <div><MessageCircle size={23} strokeWidth={1.4} aria-hidden /><h3>Um primeiro contato mais simples</h3><p>Receba solicitações de pessoas que conheceram seu trabalho e querem conversar.</p></div>
-            <div><CalendarDays size={23} strokeWidth={1.4} aria-hidden /><h3>Organização para o dia a dia</h3><p>Tenha seus contatos e atendimentos reunidos na plataforma VivaMente.</p></div>
-          </div>
+          <ol id="como-funciona" className="papel patient-steps section-anchor">
+            {patientSteps.map((step, index) => (
+              <li key={step.title} data-reveal><span className="step-number" aria-hidden="true">{index + 1}</span><div><h3>{step.title}</h3><p>{step.text}</p></div></li>
+            ))}
+          </ol>
         </div>
       </section>
 
-      <section id="perguntas" className="landing-container faq-section section-anchor" aria-labelledby="faq-title" data-reveal>
-        <div><p className="eyebrow">ANTES DO PRIMEIRO PASSO</p><h2 id="faq-title" className="section-title">Vamos esclarecer<br />algumas dúvidas?</h2></div>
-        <div className="faq-list">{questions.map(({ question, answer }) => <details key={question}><summary>{question}<span className="faq-indicator" aria-hidden>+</span></summary><p>{answer}</p></details>)}</div>
+      <section id="para-terapeutas" className="therapist-invitation mesa section-anchor" aria-labelledby="therapist-title">
+        <div className="landing-container" data-reveal>
+          <div className="papel invitation-layout">
+            <div className="postal-texto">
+              <h2 id="therapist-title" className="section-title">Seu trabalho merece<br />novas conexões.</h2>
+              <p className="section-description">Você é terapeuta e se identifica com o propósito da VivaMente? Conheça uma rede que aproxima seu trabalho de quem está buscando atendimento.</p>
+              <Link href="/contato?interesse=terapeuta" className="landing-button">Quero fazer parte <ArrowUpRight size={18} aria-hidden /></Link>
+            </div>
+            <div className="postal-verso">
+              <span className="selo selo-poltrona"><Armchair /></span>
+              <p className="postal-para">Para quem escolheu cuidar</p>
+              <div className="invitation-features">
+                <div><h3>Um espaço para sua identidade</h3><p>Uma página própria para apresentar sua trajetória, suas especialidades e seus serviços.</p></div>
+                <div><h3>Um primeiro contato mais simples</h3><p>Receba solicitações de pessoas que conheceram seu trabalho e querem conversar.</p></div>
+                <div><h3>Organização para o dia a dia</h3><p>Tenha seus contatos e atendimentos reunidos na plataforma VivaMente.</p></div>
+              </div>
+            </div>
+          </div>
+        </div>
       </section>
-      <div className="landing-container company-signoff"><span>Uma conexão de cada vez.</span><Leaf size={25} strokeWidth={1.3} aria-hidden /></div>
+
+      <section id="perguntas" className="mesa mesa-funda section-anchor" aria-labelledby="faq-title">
+        <div className="landing-container faq-section" data-reveal>
+          <h2 id="faq-title" className="section-title">Vamos esclarecer<br />algumas dúvidas?</h2>
+          <div className="papel faq-list">{questions.map(({ question, answer }) => <details key={question}><summary>{question}<span className="faq-indicator" aria-hidden>+</span></summary><p>{answer}</p></details>)}</div>
+        </div>
+        <p className="landing-container company-signoff">Uma conexão de cada vez.</p>
+      </section>
     </div>
   );
 }

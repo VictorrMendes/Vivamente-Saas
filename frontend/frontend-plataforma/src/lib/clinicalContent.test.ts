@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { displayClinicalContent, parseClinicalContent } from './clinicalContent';
+import { ApiError } from '@/services/api/errors';
+import { clinicalSaveError, displayClinicalContent, parseClinicalContent } from './clinicalContent';
 
 describe('clinicalContent — 4 blocos do prontuário (padrão Psique)', () => {
   it('lê os 4 blocos de um JSON salvo', () => {
@@ -18,5 +19,21 @@ describe('clinicalContent — 4 blocos do prontuário (padrão Psique)', () => {
   it('exibição omite blocos vazios e rotula os preenchidos', () => {
     const raw = JSON.stringify({ evolucao: 'e', pontosAtencao: 't' });
     expect(displayClinicalContent(raw)).toBe('Evolução da sessão\ne\n\nPontos de atenção\nt');
+  });
+});
+
+describe('clinicalSaveError — recusa do Back ao salvar', () => {
+  it('400: tira o nome interno do campo e troca a chave do bloco pelo rótulo da tela', () => {
+    expect(clinicalSaveError(new ApiError(400, 'content: O bloco "pontosAtencao" pode ter no máximo 50000 caracteres.')))
+      .toBe('O bloco "Pontos de atenção" pode ter no máximo 50000 caracteres.');
+  });
+
+  it('400 de outro campo não mostra o nome interno: fica a mensagem genérica', () => {
+    expect(clinicalSaveError(new ApiError(400, 'client: Cliente não pertence a este profissional.'))).toBeNull();
+  });
+
+  it('outros erros: nada específico (a tela usa a mensagem genérica)', () => {
+    expect(clinicalSaveError(new ApiError(500, 'Ocorreu um erro inesperado.'))).toBeNull();
+    expect(clinicalSaveError(new TypeError('Failed to fetch'))).toBeNull();
   });
 });

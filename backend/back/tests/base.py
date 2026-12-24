@@ -6,7 +6,7 @@ from apps.accounts.dev_tokens import create_dev_token
 
 @override_settings(DEBUG=True)
 class AuthenticatedAPITestCase(APITestCase):
-    """Base para testes que autenticam via dev-token (docs/back.md secao 9).
+    """Base para testes que autenticam via dev-token (FakeTokenView).
     Centraliza o login pra nao duplicar em cada arquivo de teste, e pra ter
     um unico lugar pra atualizar se o mecanismo de auth mudar."""
 

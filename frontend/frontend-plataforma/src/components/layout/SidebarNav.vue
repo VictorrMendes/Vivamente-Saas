@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { RouterLink } from 'vue-router';
+import { RouterLink, useRoute } from 'vue-router';
 import type { LucideIcon } from '@lucide/vue';
 import Badge from '@/components/ui/Badge.vue';
 
@@ -8,6 +8,13 @@ defineProps<{
 }>();
 
 const emit = defineEmits<{ navigate: [] }>();
+
+// Marca a seção também nas telas internas (ex.: /clientes/6). Rotas fora do prefixo dizem a seção em meta.
+const route = useRoute();
+function isCurrent(to: string) {
+  const path = (route.meta.section as string | undefined) ?? route.path;
+  return path === to || path.startsWith(`${to}/`);
+}
 </script>
 
 <template>
@@ -16,8 +23,9 @@ const emit = defineEmits<{ navigate: [] }>();
       v-for="item in items"
       :key="item.to"
       :to="item.to"
-      class="flex items-center gap-3 rounded-lg px-3 py-2.5 text-body-sm text-primary-200 transition-colors hover:bg-primary-800 hover:text-text-inverse"
-      active-class="bg-primary-700 font-medium text-text-inverse hover:bg-primary-700 hover:text-text-inverse"
+      class="flex items-center gap-3 rounded-lg px-3 py-2.5 text-body-sm transition-colors"
+      :class="isCurrent(item.to) ? 'bg-primary-700 font-medium text-text-inverse' : 'text-primary-200 hover:bg-primary-800 hover:text-text-inverse'"
+      :aria-current="isCurrent(item.to) ? 'page' : undefined"
       @click="emit('navigate')"
     >
       <component :is="item.icon" :size="18" aria-hidden="true" />

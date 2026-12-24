@@ -12,6 +12,8 @@ class CollectConfigurationErrorsTests(SimpleTestCase):
                 secret_key="changeme",
                 firebase_web_api_key="real-key",
                 resend_api_key="real-key",
+                turnstile_site_key="real-key",
+                turnstile_secret_key="real-key",
                 firebase_credentials_path=tmp_file.name,
             )
 
@@ -24,6 +26,8 @@ class CollectConfigurationErrorsTests(SimpleTestCase):
                 secret_key="real-secret",
                 firebase_web_api_key="",
                 resend_api_key="real-key",
+                turnstile_site_key="real-key",
+                turnstile_secret_key="real-key",
                 firebase_credentials_path=tmp_file.name,
             )
 
@@ -34,6 +38,8 @@ class CollectConfigurationErrorsTests(SimpleTestCase):
             secret_key="real-secret",
             firebase_web_api_key="real-key",
             resend_api_key="real-key",
+            turnstile_site_key="real-key",
+            turnstile_secret_key="real-key",
             firebase_credentials_path="/nao/existe/arquivo.json",
         )
 
@@ -45,7 +51,22 @@ class CollectConfigurationErrorsTests(SimpleTestCase):
                 secret_key="real-secret",
                 firebase_web_api_key="real-key",
                 resend_api_key="real-key",
+                turnstile_site_key="real-key",
+                turnstile_secret_key="real-key",
                 firebase_credentials_path=tmp_file.name,
             )
 
         self.assertEqual(errors, [])
+
+    def test_flags_missing_turnstile_keys(self):
+        with tempfile.NamedTemporaryFile() as tmp_file:
+            errors = collect_configuration_errors(
+                secret_key="real-secret",
+                firebase_web_api_key="real-key",
+                resend_api_key="real-key",
+                turnstile_site_key="",
+                turnstile_secret_key="changeme",
+                firebase_credentials_path=tmp_file.name,
+            )
+
+        self.assertEqual([e.split()[0] for e in errors], ["TURNSTILE_SITE_KEY", "TURNSTILE_SECRET_KEY"])

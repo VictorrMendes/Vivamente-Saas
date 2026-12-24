@@ -3,7 +3,7 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { createMemoryHistory, createRouter } from 'vue-router';
 import FinanceiroPage from './FinanceiroPage.vue';
-import { useAuthStore } from '@/stores/auth';
+import { mockLogin } from '@/test/mockLogin';
 
 function buildRouter() {
   return createRouter({
@@ -50,7 +50,7 @@ describe('FinanceiroPage — resumo do mês atualiza após alterações nos paga
 
   it('recarrega o saldo mensal depois de marcar um pagamento como pago', async () => {
     setActivePinia(createPinia());
-    useAuthStore().mockLogin('THERAPIST');
+    mockLogin('THERAPIST');
     const balanceCalls = { count: 0 };
     vi.stubGlobal('fetch', stubFetch(balanceCalls));
     const router = buildRouter();

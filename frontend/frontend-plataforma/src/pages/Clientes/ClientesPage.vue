@@ -8,6 +8,7 @@ import Button from '@/components/ui/Button.vue';
 import Skeleton from '@/components/ui/Skeleton.vue';
 import Pagination from '@/components/ui/Pagination.vue';
 import ModuleBanner from '@/components/layout/ModuleBanner.vue';
+import { inputClass, labelClass } from '@/constants/formClasses';
 
 const router = useRouter();
 const route = useRoute();
@@ -78,7 +79,7 @@ onMounted(fetchClients);
       @submit.prevent="handleCreate"
     >
       <div>
-        <label for="client-name" class="mb-1 block text-label uppercase tracking-label text-text-muted">Nome</label>
+        <label for="client-name" :class="labelClass">Nome</label>
         <input
           :maxlength="LIMITS.name"
           id="client-name"
@@ -89,7 +90,7 @@ onMounted(fetchClients);
         />
       </div>
       <div>
-        <label for="client-email" class="mb-1 block text-label uppercase tracking-label text-text-muted">E-mail</label>
+        <label for="client-email" :class="labelClass">E-mail</label>
         <input
           :maxlength="LIMITS.email"
           id="client-email"
@@ -100,7 +101,7 @@ onMounted(fetchClients);
         />
       </div>
       <div>
-        <label for="client-phone" class="mb-1 block text-label uppercase tracking-label text-text-muted">Telefone</label>
+        <label for="client-phone" :class="labelClass">Telefone</label>
         <input
           :maxlength="LIMITS.phone"
           id="client-phone"
@@ -111,7 +112,7 @@ onMounted(fetchClients);
         />
       </div>
       <div>
-        <label for="client-birth" class="mb-1 block text-label uppercase tracking-label text-text-muted">Nascimento</label>
+        <label for="client-birth" :class="labelClass">Nascimento</label>
         <input
           id="client-birth"
           v-model="newClient.birthDate"
@@ -120,7 +121,7 @@ onMounted(fetchClients);
         />
       </div>
       <div>
-        <label for="client-document" class="mb-1 block text-label uppercase tracking-label text-text-muted">Documento</label>
+        <label for="client-document" :class="labelClass">Documento</label>
         <input
           :maxlength="LIMITS.document"
           id="client-document"
@@ -131,7 +132,7 @@ onMounted(fetchClients);
         />
       </div>
       <div class="min-w-[200px] flex-1">
-        <label for="client-notes" class="mb-1 block text-label uppercase tracking-label text-text-muted">
+        <label for="client-notes" :class="labelClass">
           Observações administrativas
         </label>
         <input
@@ -139,7 +140,7 @@ onMounted(fetchClients);
           id="client-notes"
           v-model="newClient.administrativeNotes"
           type="text"
-          class="h-10 w-full rounded-md border border-border bg-surface px-3 text-body text-text focus-visible:border-primary-600"
+          :class="inputClass"
         />
       </div>
       <Button type="submit" :loading="saving">Salvar</Button>

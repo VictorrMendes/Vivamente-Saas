@@ -37,12 +37,13 @@ class FirebaseClockSkewTests(SimpleTestCase):
         patch('apps.accounts.authentication._get_firebase_app', return_value=self.app).start()
         patch('apps.accounts.authentication.User.objects.filter').start()
 
-    def token(self, iat_offset=2, exp_offset=3600, audience='clock-test', key=None):
+    def token(self, iat_offset=2, exp_offset=3600, audience='clock-test', key=None, second_factor=True):
         return jwt.encode({
             'iss':'https://securetoken.google.com/clock-test',
             'aud':audience, 'sub':'test-uid',
             'iat':self.timestamp + iat_offset, 'exp':self.timestamp + exp_offset,
             'auth_time':self.timestamp - 60,
+            **({'vm_2fa': True} if second_factor else {}),
         }, key or self.key, algorithm='RS256', headers={'kid':'test-key'})
 
     def verify(self, token):
@@ -79,6 +80,11 @@ class FirebaseClockSkewTests(SimpleTestCase):
         })
         with self.assertRaises(AuthenticationFailed):
             self.verify(self.token(iat_offset=-1))
+
+    @override_settings(LOGIN_SECOND_FACTOR=True)
+    def test_rejects_signed_token_without_second_factor(self):
+        with self.assertRaisesMessage(AuthenticationFailed, 'segunda etapa'):
+            self.verify(self.token(second_factor=False))
 
     def test_rejects_disabled_user(self):
         self.remote_lookup.return_value = auth.UserRecord({

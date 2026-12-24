@@ -29,7 +29,7 @@ class OpenAPIContractTests(SimpleTestCase):
     def test_appointment_parameters_match_runtime(self):
         operation = self.schema["paths"]["/api/v1/appointments"]["get"]
         parameters = {p["name"] for p in operation["parameters"] if p["in"] == "query"}
-        self.assertEqual(parameters, {"professional", "client", "status", "search", "ordering", "page", "per_page"})
+        self.assertEqual(parameters, {"professional", "client", "status", "starts_from", "starts_to", "search", "ordering", "page", "per_page"})
 
     def test_paginated_resources_document_custom_envelope(self):
         for resource in ("appointments", "availability", "clients", "professionals", "services",
@@ -93,7 +93,7 @@ class OpenAPIContractTests(SimpleTestCase):
         self.assertEqual(self.schema["paths"][profile_path]["get"].get("security"), [{}])
         profile = self.resolve(self.response(profile_path)["properties"]["data"])
         self.assertEqual(set(profile["properties"]), {
-            "slug", "full_name", "bio", "photo_url", "registration", "specialties", "services",
+            "slug", "full_name", "bio", "photo_url", "avatar", "registration", "specialties", "services",
         })
         public_request = self.response("/api/v1/public/appointment-requests", "post", "201")
         self.assertEqual(set(self.resolve(public_request["properties"]["data"])["properties"]), {"id", "status"})

@@ -1,3 +1,5 @@
+import type { Avatar } from '@vivamente/design/avatar';
+
 /** Modelo usado pelas telas, após normalizar os serializers de leitura/escrita. */
 export interface Professional {
   id: number;
@@ -8,6 +10,9 @@ export interface Professional {
   isPublic: boolean;
   specialtyIds: number[];
   photoUrl?: string;
+  registration?: string;
+  /** Número do desenho pronto, para quando não há foto. */
+  avatar?: Avatar | null;
   createdAt?: string;
 }
 
@@ -20,6 +25,7 @@ export type ProfessionalResponse = Omit<Professional, 'specialtyIds'> & (
 export function normalizeProfessional(response: ProfessionalResponse): Professional {
   return {
     ...response,
+    avatar: response.avatar ?? null,
     specialtyIds: response.specialties?.map((specialty) => specialty.id) ?? response.specialtyIds ?? [],
   };
 }
@@ -35,4 +41,4 @@ export interface NewProfessional {
 
 export type ProfessionalPatch = Partial<Pick<Professional, 'fullName' | 'bio' | 'isPublic' | 'specialtyIds'>>;
 
-export type PublicProfilePatch = Pick<Professional, 'bio' | 'photoUrl' | 'isPublic' | 'specialtyIds'>;
+export type PublicProfilePatch = Pick<Professional, 'bio' | 'photoUrl' | 'avatar' | 'isPublic' | 'specialtyIds'>;

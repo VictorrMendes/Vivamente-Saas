@@ -6,6 +6,7 @@ from rest_framework.test import APIClient
 from apps.audit.models import OauthAuditLog
 from apps.auth.models import OauthUser
 from apps.sessions.models import OauthSession
+from core.exceptions import ExternalServiceError
 
 
 class SessionListViewTests(TestCase):
@@ -19,7 +20,7 @@ class SessionListViewTests(TestCase):
         )
         patcher = patch(
             "apps.auth.services.verify_id_token",
-            return_value={"uid": self.user.firebase_uid},
+            return_value={"uid": self.user.firebase_uid, "vm_2fa": True},
         )
         patcher.start()
         self.addCleanup(patcher.stop)
@@ -61,6 +62,21 @@ class SessionListViewTests(TestCase):
             1,
         )
 
+    def test_delete_all_firebase_failure_logs_and_keeps_sessions(self):
+        OauthSession.objects.create(user=self.user)
+
+        with patch(
+            "apps.sessions.views.services.revoke_refresh_tokens",
+            side_effect=ExternalServiceError("Falha"),
+        ):
+            response = self.client.delete("/oauth/v1/sessions")
+
+        self.assertGreaterEqual(response.status_code, 500)
+        log = OauthAuditLog.objects.get(event="sessions_revoke_all_failed")
+        self.assertEqual(log.user, self.user)
+        self.assertFalse(OauthAuditLog.objects.filter(event="sessions_revoked_all").exists())
+        self.assertEqual(OauthSession.objects.filter(user=self.user, revoked_at__isnull=True).count(), 1)
+
     def test_denied_without_token(self):
         self.client.credentials()
 
@@ -80,7 +96,7 @@ class SessionDetailViewTests(TestCase):
         )
         patcher = patch(
             "apps.auth.services.verify_id_token",
-            return_value={"uid": self.user.firebase_uid},
+            return_value={"uid": self.user.firebase_uid, "vm_2fa": True},
         )
         patcher.start()
         self.addCleanup(patcher.stop)
@@ -124,7 +140,7 @@ class SecuritySessionListViewTests(TestCase):
         )
         patcher = patch(
             "apps.auth.services.verify_id_token",
-            return_value={"uid": self.admin.firebase_uid},
+            return_value={"uid": self.admin.firebase_uid, "vm_2fa": True},
         )
         patcher.start()
         self.addCleanup(patcher.stop)
@@ -142,7 +158,7 @@ class SecuritySessionListViewTests(TestCase):
     def test_therapist_forbidden(self):
         patcher = patch(
             "apps.auth.services.verify_id_token",
-            return_value={"uid": self.therapist.firebase_uid},
+            return_value={"uid": self.therapist.firebase_uid, "vm_2fa": True},
         )
         patcher.start()
         self.addCleanup(patcher.stop)

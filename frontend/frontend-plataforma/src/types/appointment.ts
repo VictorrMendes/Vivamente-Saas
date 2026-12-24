@@ -2,7 +2,7 @@
 // serializers.py — APPOINTMENT_FIELDS). price/modality/service são opcionais
 // no model (null=True/blank=True); professional não é exposto aqui porque a
 // UI nunca precisa ler esse campo (filtra por query param quando precisa).
-export type AppointmentStatus = 'PENDING' | 'CONFIRMED' | 'IN_PROGRESS' | 'DECLINED' | 'COMPLETED' | 'CANCELLED';
+export type AppointmentStatus = 'PENDING' | 'CONFIRMED' | 'IN_PROGRESS' | 'DECLINED' | 'COMPLETED' | 'CANCELLED' | 'NO_SHOW';
 export type AppointmentRecurrence = 'WEEKLY' | 'BIWEEKLY' | 'MONTHLY';
 export type AppointmentModality = 'ONLINE' | 'IN_PERSON' | 'HYBRID';
 
@@ -24,7 +24,7 @@ export interface Appointment {
   confirmationSource?: 'PATIENT' | 'PROFESSIONAL' | '';
 }
 
-export type AppointmentAction = 'confirm' | 'cancel' | 'complete' | 'start' | 'reopen';
+export type AppointmentAction = 'confirm' | 'cancel' | 'complete' | 'start' | 'reopen' | 'no-show';
 
 export interface NewAppointment {
   client: number;
