@@ -1,7 +1,7 @@
 // Desenho do terapeuta: pessoa na poltrona com um caderno aberto (ADR 0004).
-// Usado pela Loja e pela Plataforma. O Back guarda só as seis escolhas, e cada número é a
-// posição nas listas abaixo: opção nova entra no FIM, e a quantidade muda junto em
-// backend/back/apps/professionals/validators.py (AVATAR_OPTIONS).
+// São doze pessoas prontas; o terapeuta escolhe uma. Usado pela Loja e pela Plataforma.
+// O Back guarda só o número (1 = a primeira da lista): desenho novo entra no FIM, e
+// AVATAR_COUNT muda junto em backend/back/apps/professionals/validators.py.
 // O resultado vai para innerHTML: só entram textos deste arquivo, nunca do usuário.
 
 // curto de lado, longo, coque, cacheado, curto repicado
@@ -19,27 +19,32 @@ const HAIR_TOP = [
   '<path d="M64 78c6-32 66-32 72 0-18-16-54-16-72 0z"/>',
   '<path d="M62 80c-4-46 72-50 76-4-20 0-36-6-46-16-6 12-16 18-30 20z"/>',
 ];
-// sem barba, com barba (na cor do cabelo)
-const BEARD = ['', '<path data-beard="" d="M64 98c2 48 70 48 72 0-6 16-14 20-24 18-8-3-16-3-24 0-10 2-18-2-24-18z"/>'];
-// do mais claro ao mais escuro
-const SKIN = ['#e8bc98', '#dda982', '#c68b64', '#a9714c', '#8a5a3c', '#6b432e'];
-// preto, castanho escuro, castanho, loiro, ruivo, grisalho
-const HAIR_COLOR = ['#15100e', '#3a241b', '#6e4a2c', '#b98a4e', '#8e3f24', '#8d8a86'];
-// verde, mostarda, terracota, vinho, azul, areia
-const OUTFIT = ['#1f5548', '#c08a3e', '#8e4b3a', '#7b4a5b', '#355f7a', '#c9b79a'];
-// [assento, sombra, calça, fundo]: oliva, terracota, musgo, areia
+// na cor do cabelo; acompanha sempre o curto repicado
+const BEARD = '<path data-beard="" d="M64 98c2 48 70 48 72 0-6 16-14 20-24 18-8-3-16-3-24 0-10 2-18-2-24-18z"/>';
+const BEARDED_HAIR = 4;
+// [assento, sombra, calça]: oliva, terracota, musgo, areia
 const CHAIR = [
-  ['#8a8a4f', '#73723d', '#1f3b30', '#e9c98f'],
-  ['#a96244', '#8d4e36', '#3f2a20', '#b9d2c6'],
-  ['#5c6e43', '#4a5a34', '#ebd3a9', '#ead9b8'],
-  ['#c3a77b', '#aa8e64', '#f1e0c0', '#2f6b5b'],
+  ['#8a8a4f', '#73723d', '#1f3b30'],
+  ['#a96244', '#8d4e36', '#3f2a20'],
+  ['#5c6e43', '#4a5a34', '#ebd3a9'],
+  ['#c3a77b', '#aa8e64', '#f1e0c0'],
 ];
 
-const LISTS = { hair: HAIR_TOP, beard: BEARD, skin: SKIN, hair_color: HAIR_COLOR, outfit: OUTFIT, chair: CHAIR };
-
-const isChoice = (value) =>
-  typeof value === 'object' && value !== null &&
-  Object.entries(LISTS).every(([key, list]) => Number.isInteger(value[key]) && value[key] >= 0 && value[key] < list.length);
+// [cabelo, pele, cor do cabelo, roupa, fundo, poltrona, descrição para quem escolhe]
+const PRESETS = [
+  [1, '#d9a07a', '#3a241b', '#1f5548', '#e9c98f', 0, 'Pele clara, cabelo longo castanho escuro, roupa verde'],
+  [0, '#8a5a3c', '#1d1512', '#c08a3e', '#b9d2c6', 1, 'Pele escura, cabelo curto preto, roupa mostarda'],
+  [2, '#c68b64', '#8d8a86', '#7b4a5b', '#d8dcc4', 3, 'Pele média, coque grisalho, roupa vinho'],
+  [3, '#6b432e', '#15100e', '#e0a052', '#a9c9bc', 2, 'Pele escura, cabelo cacheado preto, roupa amarela'],
+  [4, '#e2b08d', '#6e4a2c', '#355f7a', '#ead9b8', 0, 'Pele clara, cabelo curto castanho e barba, roupa azul'],
+  [1, '#e8bc98', '#14110f', '#8e4b3a', '#cfddd3', 3, 'Pele clara, cabelo longo preto, roupa terracota'],
+  [0, '#c58f68', '#2b1c14', '#4c7a66', '#e7c69b', 1, 'Pele média, cabelo curto castanho escuro, roupa verde-clara'],
+  [3, '#b57a54', '#4a2a1a', '#c9b79a', '#2f6b5b', 1, 'Pele média, cabelo cacheado castanho, roupa areia'],
+  [4, '#a9714c', '#a7a39d', '#16211d', '#d9b77e', 0, 'Pele média, cabelo curto grisalho e barba, roupa escura'],
+  [2, '#94603f', '#1b1310', '#a3502f', '#c6d8cd', 1, 'Pele escura, coque preto, roupa ferrugem'],
+  [0, '#dda982', '#59402d', '#6b6f8a', '#e6d3ae', 0, 'Pele clara, cabelo curto castanho, roupa azul-acinzentada'],
+  [1, '#7a4c33', '#231612', '#d3a04f', '#8fb3a4', 3, 'Pele escura, cabelo longo preto, roupa mostarda'],
+];
 
 export function chairMarkup(color, shade) {
   const arm = `<path d="M44 302C40 266 92 264 97 298L108 400C110 416 101 422 89 422H72C59 422 53 411 51 393Z" fill="${color}"/><path d="M97 298L108 400C110 416 101 422 89 422L80 300Z" opacity=".08"/>`;
@@ -56,13 +61,11 @@ export function chairMarkup(color, shade) {
 export const closedBookMarkup =
   '<g data-book="" transform="rotate(-6 192 358)"><rect x="146" y="338" width="92" height="30" rx="4" fill="#5b3425"/><rect x="152" y="360" width="82" height="7" fill="#f4e5c6"/><path d="M206 338v22" stroke="#e0a052" stroke-width="5"/></g>';
 
-export function avatarDrawing(value) {
-  if (!isChoice(value)) return null;
-  const skin = SKIN[value.skin];
-  const hair = HAIR_COLOR[value.hair_color];
-  const clothes = OUTFIT[value.outfit];
-  const [chair, shade, pants, background] = CHAIR[value.chair];
-  const beard = value.beard === 1;
+export function avatarDrawing(id) {
+  if (!Number.isInteger(id) || id < 1 || id > PRESETS.length) return null;
+  const [style, skin, hair, clothes, background, look] = PRESETS[id - 1];
+  const [chair, shade, pants] = CHAIR[look];
+  const beard = style === BEARDED_HAIR;
   const head = 'transform="translate(89 25) scale(1.03)"';
   const hand = `<path d="M126 282c4-9 20-9 24-1v17c-4 8-18 9-24 1z" fill="${skin}"/><path d="M138 287h12M138 294h11" stroke="#000" opacity=".16" stroke-width="2" stroke-linecap="round"/>`;
   const legs = 'M122 336c0-22 28-34 70-34s72 14 72 38v20c0 13-10 18-26 18H146c-14 0-24-8-24-22z';
@@ -70,13 +73,13 @@ export function avatarDrawing(value) {
     // fundo mais largo que o desenho: cobre as sobras num quadro que não é 4:5
     `<rect x="-384" width="1152" height="480" fill="${background}"/>` +
     chairMarkup(chair, shade) +
-    `<g ${head}><g fill="${hair}">${HAIR_BACK[value.hair]}</g></g>` +
+    `<g ${head}><g fill="${hair}">${HAIR_BACK[style]}</g></g>` +
     `<path d="M160 180c-30 5-42 24-49 52L97 289c-5 20 20 34 36 20l14-12v61h90v-61l14 12c16 14 41 0 36-20l-14-57c-7-28-19-47-49-52z" fill="${clothes}"/>` +
     '<path d="M160 180c-30 5-42 24-49 52L97 289c-4 14 6 25 17 26l20-62c4-32 15-58 36-73z" fill="#fff" opacity=".12"/>' +
     '<path d="M147 297c-3-23 0-40 8-54M237 297c3-23 0-40-8-54" fill="none" stroke="#000" stroke-width="3" opacity=".14" stroke-linecap="round"/>' +
     `<g ${head}><path d="M84 120h32v36c-6 14-26 14-32 0z" fill="${skin}"/><path d="M84 132c10 10 24 10 32 0v12c-10 6-24 6-32-4z" opacity=".16"/>` +
     `<ellipse cx="100" cy="94" rx="36" ry="43" fill="${skin}"/><path d="M118 57c24 14 24 62-4 77 10-22 12-52 4-77z" opacity=".08"/>` +
-    `<g fill="${hair}">${HAIR_TOP[value.hair]}${BEARD[value.beard]}</g>` +
+    `<g fill="${hair}">${HAIR_TOP[style]}${beard ? BEARD : ''}</g>` +
     '<g fill="none" stroke="#1b1411" stroke-width="2.6" stroke-linecap="round"><path d="M80 94q5-5 10 0M110 94q5-5 10 0"/>' +
     // com barba a boca precisa ser clara para aparecer
     `<path d="M91 ${beard ? 117 : 114}q9 ${beard ? 5 : 7} 18 0"${beard ? ' stroke="#f3e3d6"' : ''}/><path d="M100 97l-3 9h5" opacity=".45"/></g></g>` +
@@ -94,13 +97,5 @@ export function avatarDrawing(value) {
   return { background, markup };
 }
 
-// Nomes para a tela de montagem, na mesma ordem das listas acima.
-const named = (names, colors) => names.map((label, i) => (colors ? { label, color: colors[i] } : { label }));
-export const avatarChoices = [
-  { key: 'hair', label: 'Cabelo', options: named(['Curto de lado', 'Longo', 'Coque', 'Cacheado', 'Curto repicado']) },
-  { key: 'beard', label: 'Barba', options: named(['Sem barba', 'Com barba']) },
-  { key: 'skin', label: 'Tom de pele', options: named(['Tom 1', 'Tom 2', 'Tom 3', 'Tom 4', 'Tom 5', 'Tom 6'], SKIN) },
-  { key: 'hair_color', label: 'Cor do cabelo', options: named(['Preto', 'Castanho escuro', 'Castanho', 'Loiro', 'Ruivo', 'Grisalho'], HAIR_COLOR) },
-  { key: 'outfit', label: 'Roupa', options: named(['Verde', 'Mostarda', 'Terracota', 'Vinho', 'Azul', 'Areia'], OUTFIT) },
-  { key: 'chair', label: 'Poltrona', options: named(['Oliva', 'Terracota', 'Musgo', 'Areia'], CHAIR.map(([color]) => color)) },
-];
+/** Os desenhos que dá para escolher: o número guardado no Back e como descrevê-lo. */
+export const avatarOptions = PRESETS.map((preset, i) => ({ id: i + 1, label: preset[6] }));

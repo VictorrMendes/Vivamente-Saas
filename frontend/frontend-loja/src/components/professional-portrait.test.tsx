@@ -1,51 +1,34 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { avatarChoices, avatarDrawing, type Avatar } from "@vivamente/design/avatar";
+import { avatarDrawing, avatarOptions, type Avatar } from "@vivamente/design/avatar";
 import { ProfessionalPortrait } from "./professional-portrait";
 
 afterEach(cleanup);
 
-const DRAWING: Avatar = { hair: 1, beard: 0, skin: 2, hair_color: 0, outfit: 3, chair: 1 };
-// Mesmos limites de AVATAR_OPTIONS em backend/back/apps/professionals/validators.py.
-const TOTALS: Avatar = { hair: 5, beard: 2, skin: 6, hair_color: 6, outfit: 6, chair: 4 };
+const DRAWING: Avatar = 1;
 const drawn = "Ilustração de Ana na poltrona, com um caderno";
+const markup = (id: number) => avatarDrawing(id)!.markup;
 
 describe("avatarDrawing", () => {
-  it("desenha cada opção que o back aceita e recusa a primeira que não existe", () => {
-    for (const key of Object.keys(TOTALS) as (keyof Avatar)[]) {
-      for (let choice = 0; choice < TOTALS[key]; choice++) {
-        const drawing = avatarDrawing({ ...DRAWING, [key]: choice });
-        expect(drawing?.markup).not.toMatch(/undefined|NaN/);
-        expect(drawing?.background).toMatch(/^#[0-9a-f]{6}$/i);
-      }
-      expect(avatarDrawing({ ...DRAWING, [key]: TOTALS[key] })).toBeNull();
+  // 12 é o AVATAR_COUNT de backend/back/apps/professionals/validators.py.
+  it("tem os doze desenhos prontos, numerados de 1 a 12, todos diferentes e com nome próprio", () => {
+    expect(avatarOptions.map((option) => option.id)).toEqual(Array.from({ length: 12 }, (_, i) => i + 1));
+    expect(new Set(avatarOptions.map((option) => option.label)).size).toBe(12);
+    expect(new Set(avatarOptions.map((option) => markup(option.id))).size).toBe(12);
+    for (const { id } of avatarOptions) {
+      expect(markup(id)).not.toMatch(/undefined|NaN/);
+      expect(avatarDrawing(id)?.background).toMatch(/^#[0-9a-f]{6}$/i);
     }
   });
 
-  it("a barba é uma escolha à parte, em qualquer cabelo", () => {
-    for (let hair = 0; hair < TOTALS.hair; hair++) {
-      const without = avatarDrawing({ ...DRAWING, hair })!.markup;
-      const withBeard = avatarDrawing({ ...DRAWING, hair, beard: 1 })!.markup;
-      expect(without).not.toContain("data-beard");
-      expect(withBeard).toContain("data-beard");
-    }
+  it("só os dois desenhos de barba têm barba", () => {
+    expect(avatarOptions.filter((option) => markup(option.id).includes("data-beard")).map((option) => option.id)).toEqual([5, 9]);
   });
 
-  it("os nomes das opções acompanham o que dá para desenhar", () => {
-    expect(Object.fromEntries(avatarChoices.map((choice) => [choice.key, choice.options.length]))).toEqual(TOTALS);
-  });
-
-  it("não desenha com dado ausente ou de outro formato", () => {
-    for (const value of [null, undefined, {}, "1", { ...DRAWING, hair: -1 }, { ...DRAWING, skin: "2" }, { ...DRAWING, chair: 1.5 }]) {
+  it("não desenha o que não está na lista", () => {
+    for (const value of [null, undefined, 0, 13, -1, 1.5, "1", true, {}, { hair: 1 }]) {
       expect(avatarDrawing(value)).toBeNull();
-    }
-  });
-
-  it("cada escolha muda o desenho", () => {
-    const base = avatarDrawing(DRAWING)?.markup;
-    for (const key of Object.keys(TOTALS) as (keyof Avatar)[]) {
-      expect(avatarDrawing({ ...DRAWING, [key]: (DRAWING[key] + 1) % TOTALS[key] })?.markup).not.toBe(base);
     }
   });
 });

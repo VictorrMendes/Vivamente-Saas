@@ -34,7 +34,7 @@ describe("lista de terapeutas", () => {
   });
 
   it("mostra o desenho que o terapeuta escolheu", async () => {
-    load.mockResolvedValue(catalog([{ ...item, slug: "ana-teste", full_name: "Ana Teste", photo_url: "", avatar: { hair: 0, beard: 0, skin: 0, hair_color: 0, outfit: 0, chair: 0 } }]));
+    load.mockResolvedValue(catalog([{ ...item, slug: "ana-teste", full_name: "Ana Teste", photo_url: "", avatar: 1 }]));
     await open();
 
     expect(screen.getByRole("img", { name: "Ilustração de Ana Teste na poltrona, com um caderno" })).toBeTruthy();

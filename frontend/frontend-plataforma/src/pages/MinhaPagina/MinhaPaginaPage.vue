@@ -205,6 +205,7 @@ onMounted(() => {
             />
             <svg
               v-else-if="previewDrawing"
+              data-preview-drawing
               viewBox="0 0 384 480"
               class="h-20 w-16 shrink-0 rounded-md"
               aria-hidden="true"

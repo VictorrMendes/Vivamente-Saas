@@ -6,33 +6,17 @@ from apps.professionals.models import Professional
 from apps.professionals.validators import validate_avatar
 from tests.base import AuthenticatedAPITestCase
 
-DRAWING = {"hair": 1, "beard": 1, "skin": 2, "hair_color": 0, "outfit": 3, "chair": 1}
+DRAWING = 5
 
 
 class ValidateAvatarTests(SimpleTestCase):
-    def test_accepts_no_drawing_and_every_limit_of_each_choice(self):
-        validate_avatar(None)
-        validate_avatar(dict.fromkeys(DRAWING, 0))
-        validate_avatar({"hair": 4, "beard": 1, "skin": 5, "hair_color": 5, "outfit": 5, "chair": 3})
+    def test_accepts_no_drawing_and_both_ends_of_the_ready_made_list(self):
+        for value in (None, 1, 12):
+            validate_avatar(value)
 
-    def test_rejects_anything_that_is_not_a_complete_known_choice(self):
-        for value in (
-            {},
-            [],
-            "",
-            0,
-            {"hair": 1},
-            {**DRAWING, "extra": 1},
-            {**DRAWING, "hair": 5},
-            {**DRAWING, "beard": 2},
-            {**DRAWING, "beard": False},
-            {key: value for key, value in DRAWING.items() if key != "beard"},
-            {**DRAWING, "skin": -1},
-            {**DRAWING, "chair": "1"},
-            {**DRAWING, "chair": 1.0},
-            {**DRAWING, "outfit": True},
-            {**DRAWING, "outfit": None},
-        ):
+    def test_rejects_anything_that_is_not_one_of_the_ready_made_drawings(self):
+        old_shape = {"hair": 1, "beard": 1, "skin": 2, "hair_color": 0, "outfit": 3, "chair": 1}
+        for value in (0, 13, -1, True, 1.0, "1", "", [], {}, old_shape):
             with self.subTest(value=value), self.assertRaises(ValidationError):
                 validate_avatar(value)
 
@@ -68,9 +52,8 @@ class AvatarEndpointTests(AuthenticatedAPITestCase):
         self.assertIsNone(self.public()["avatar"])
 
     def test_invalid_drawing_is_refused_on_every_write_route(self):
-        bad = {**DRAWING, "hair": "<svg onload=alert(1)>"}
         for url in (self.url, f"/api/v1/professionals/{self.prof.pk}"):
-            for value in (bad, {}):
+            for value in ("<svg onload=alert(1)>", 13, {}):
                 with self.subTest(url=url, value=value):
                     response = self.client.patch(url, {"avatar": value}, format="json")
                     self.assertEqual(response.status_code, 400)

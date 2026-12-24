@@ -28,7 +28,7 @@ describe("home institucional", () => {
 
   it("apresenta até quatro terapeutas, com retrato, duas especialidades e o caminho para a lista", async () => {
     load.mockResolvedValue(catalog([
-      item("ana", "Ana Teste", { avatar: { hair: 0, beard: 0, skin: 0, hair_color: 0, outfit: 0, chair: 0 } }),
+      item("ana", "Ana Teste", { avatar: 1 }),
       item("bia", "Bia Teste"), item("caio", "Caio Teste"), item("duda", "Duda Teste"), item("eva", "Eva Teste"),
     ]));
     const html = await render();

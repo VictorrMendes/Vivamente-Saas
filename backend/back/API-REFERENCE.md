@@ -113,7 +113,7 @@ Campos: `id, firebase_uid, email, role, active, created_at, updated_at`.
 
 Campos de `Professional`: `id, user, user_email, slug, full_name, bio, photo_url, avatar, registration, is_public, specialties[], created_at, updated_at`. Na escrita, `specialty_ids` (lista de IDs) em vez de `specialties`.
 
-`avatar` é o desenho que o terapeuta escolhe para quando não há foto: `null` ou exatamente `{ "hair": 0-4, "beard": 0-1, "skin": 0-5, "hair_color": 0-5, "outfit": 0-5, "chair": 0-3 }` (inteiros; a lista de opções fica nos frontends, ver ADR 0004). Qualquer outra forma responde `400`.
+`avatar` é o desenho pronto que o terapeuta escolhe para quando não há foto: `null` ou um inteiro de `1` a `12` (os desenhos ficam nos frontends, ver ADR 0004). Qualquer outro valor responde `400`.
 
 ---
 

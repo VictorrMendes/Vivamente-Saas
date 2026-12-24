@@ -1,5 +1,4 @@
 import type { Avatar } from '@vivamente/design/avatar';
-import { deepSnakeCase } from '@/services/api/caseConvert';
 
 /** Modelo usado pelas telas, após normalizar os serializers de leitura/escrita. */
 export interface Professional {
@@ -11,7 +10,7 @@ export interface Professional {
   isPublic: boolean;
   specialtyIds: number[];
   photoUrl?: string;
-  /** Desenho para quando não há foto. Mantém as chaves do Back (`hair_color`). */
+  /** Número do desenho pronto, para quando não há foto. */
   avatar?: Avatar | null;
   createdAt?: string;
 }
@@ -25,8 +24,7 @@ export type ProfessionalResponse = Omit<Professional, 'specialtyIds'> & (
 export function normalizeProfessional(response: ProfessionalResponse): Professional {
   return {
     ...response,
-    // O client converte as chaves para camelCase; o módulo do desenho usa as do Back.
-    avatar: response.avatar ? deepSnakeCase(response.avatar) : null,
+    avatar: response.avatar ?? null,
     specialtyIds: response.specialties?.map((specialty) => specialty.id) ?? response.specialtyIds ?? [],
   };
 }
