@@ -1,11 +1,13 @@
 import Link from "next/link";
 import { Armchair } from "./armchair";
+import { MissingProfile } from "./layout/missing-profile";
 import { Envelope } from "./letter";
 import styles from "./professional-not-found.module.css";
 
 export function ProfessionalNotFound() {
   return (
     <div className={`mesa ${styles.desk}`}>
+      <MissingProfile />
       <div className={`landing-container ${styles.content}`}>
         {/* o endereco nao existe: a carta volta carimbada */}
         <div className={styles.returned} aria-hidden="true">

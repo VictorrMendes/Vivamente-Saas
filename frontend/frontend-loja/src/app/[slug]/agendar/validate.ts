@@ -31,7 +31,7 @@ export function validateContactFields(input: {
   if (input.specialty && input.specialty.length > LIMITS.specialty) {
     errors.specialty = tooLong("A área de atuação", LIMITS.specialty);
   }
-  if (!input.message) errors.message = "Escreva uma mensagem para o profissional.";
+  if (!input.message) errors.message = "Escreva uma mensagem.";
   else if (input.message.length > LIMITS.message) errors.message = tooLong("A mensagem", LIMITS.message);
   return errors;
 }

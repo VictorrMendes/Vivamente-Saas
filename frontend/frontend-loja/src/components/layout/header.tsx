@@ -5,12 +5,14 @@ import { usePathname } from "next/navigation";
 import { useRef, useState } from "react";
 import { ArrowUpRight, Menu, X } from "lucide-react";
 import { Brand } from "./brand";
+import { useProfileMissing } from "./missing-profile";
 
 export function Header() {
   const [open, setOpen] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
   const segment = usePathname().split("/")[1];
-  const isProfessional = Boolean(segment) && !["sobre", "contato", "privacidade", "termos", "terapeutas"].includes(segment);
+  const profileMissing = useProfileMissing();
+  const isProfessional = !profileMissing && Boolean(segment) && !["sobre", "contato", "privacidade", "termos", "terapeutas"].includes(segment);
   const navItems = isProfessional
     ? [{ href: `/${segment}#sobre`, label: "Sobre o profissional" }, { href: `/${segment}#servicos`, label: "Atendimentos" }, { href: "/#a-vivamente", label: "A VivaMente" }]
     : [{ href: "/#a-vivamente", label: "A VivaMente" }, { href: "/#para-voce", label: "Para você" }, { href: "/terapeutas", label: "Terapeutas" }, { href: "/#para-terapeutas", label: "Para terapeutas" }];
