@@ -101,6 +101,15 @@ class TwoStepLoginTests(TestCase):
         self.assertFalse(OauthSession.objects.exists())
         self.assertTrue(OauthAuditLog.objects.filter(event="login_session_failed").exists())
 
+    def test_api_accepts_only_tokens_from_the_two_step_session(self):
+        self.client.credentials(HTTP_AUTHORIZATION="Bearer some-token")
+        verify = self._patch("firebase_admin.auth.verify_id_token", return_value={"uid": "uid-1"})
+
+        self.assertEqual(self.client.get("/oauth/v1/me").status_code, 401)
+
+        verify.return_value = {"uid": "uid-1", "vm_2fa": True}
+        self.assertEqual(self.client.get("/oauth/v1/me").status_code, 200)
+
     def test_code_attempts_are_limited_per_ip(self):
         statuses = [self._code_step("7d9a3a0e-2f0b-4a53-9d0e-6b8f6f3c1a11", "123456").status_code
                     for _ in range(11)]

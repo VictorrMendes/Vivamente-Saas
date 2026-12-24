@@ -20,7 +20,7 @@ class SessionListViewTests(TestCase):
         )
         patcher = patch(
             "apps.auth.services.verify_id_token",
-            return_value={"uid": self.user.firebase_uid},
+            return_value={"uid": self.user.firebase_uid, "vm_2fa": True},
         )
         patcher.start()
         self.addCleanup(patcher.stop)
@@ -96,7 +96,7 @@ class SessionDetailViewTests(TestCase):
         )
         patcher = patch(
             "apps.auth.services.verify_id_token",
-            return_value={"uid": self.user.firebase_uid},
+            return_value={"uid": self.user.firebase_uid, "vm_2fa": True},
         )
         patcher.start()
         self.addCleanup(patcher.stop)
@@ -140,7 +140,7 @@ class SecuritySessionListViewTests(TestCase):
         )
         patcher = patch(
             "apps.auth.services.verify_id_token",
-            return_value={"uid": self.admin.firebase_uid},
+            return_value={"uid": self.admin.firebase_uid, "vm_2fa": True},
         )
         patcher.start()
         self.addCleanup(patcher.stop)
@@ -158,7 +158,7 @@ class SecuritySessionListViewTests(TestCase):
     def test_therapist_forbidden(self):
         patcher = patch(
             "apps.auth.services.verify_id_token",
-            return_value={"uid": self.therapist.firebase_uid},
+            return_value={"uid": self.therapist.firebase_uid, "vm_2fa": True},
         )
         patcher.start()
         self.addCleanup(patcher.stop)

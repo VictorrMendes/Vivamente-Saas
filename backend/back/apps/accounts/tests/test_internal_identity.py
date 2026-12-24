@@ -341,12 +341,26 @@ class FirebaseAuthDeniesUnknownOrInactiveTests(APITestCase):
     """A autenticacao Firebase de usuario final nao deve mais provisionar
     User localmente nem confiar na role do token - so o local User manda."""
 
+    def test_only_tokens_with_second_factor_are_accepted(self):
+        from unittest.mock import patch
+
+        User.objects.create(firebase_uid="uid-2fa", email="y@x.com", role="THERAPIST", active=True)
+        self.client.credentials(HTTP_AUTHORIZATION="Bearer whatever")
+
+        cases = (({}, 401), ({"vm_2fa": False}, 401), ({"vm_2fa": "true"}, 401), ({"vm_2fa": True}, 200))
+        for claims, status_code in cases:
+            with self.subTest(claims=claims), patch(
+                "apps.accounts.authentication.firebase_auth.verify_id_token",
+                return_value={"uid": "uid-2fa", **claims},
+            ):
+                self.assertEqual(self.client.get("/api/v1/me").status_code, status_code)
+
     def test_valid_firebase_token_without_local_user_is_denied(self):
         from unittest.mock import patch
 
         with patch(
             "apps.accounts.authentication.firebase_auth.verify_id_token",
-            return_value={"uid": "unknown-uid", "email": "x@x.com"},
+            return_value={"uid": "unknown-uid", "email": "x@x.com", "vm_2fa": True},
         ):
             self.client.credentials(HTTP_AUTHORIZATION="Bearer whatever")
             response = self.client.get("/api/v1/me")
@@ -363,7 +377,7 @@ class FirebaseAuthDeniesUnknownOrInactiveTests(APITestCase):
         )
         with patch(
             "apps.accounts.authentication.firebase_auth.verify_id_token",
-            return_value={"uid": "inactive-uid", "email": "x@x.com"},
+            return_value={"uid": "inactive-uid", "email": "x@x.com", "vm_2fa": True},
         ):
             self.client.credentials(HTTP_AUTHORIZATION="Bearer whatever")
             response = self.client.get("/api/v1/me")

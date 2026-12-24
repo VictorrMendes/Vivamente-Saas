@@ -24,7 +24,7 @@ class FirebaseTokenAuthenticationTests(TestCase):
 
     @patch("apps.auth.services.verify_id_token")
     def test_authenticates_valid_token(self, mock_verify):
-        mock_verify.return_value = {"uid": "uid_123"}
+        mock_verify.return_value = {"uid": "uid_123", "vm_2fa": True}
         request = self.factory.get(
             "/oauth/v1/me", HTTP_AUTHORIZATION="Bearer good-token"
         )
@@ -33,6 +33,15 @@ class FirebaseTokenAuthenticationTests(TestCase):
 
         self.assertEqual(user, self.user)
         self.assertEqual(claims["uid"], "uid_123")
+
+    @patch("apps.auth.services.verify_id_token")
+    def test_rejects_token_without_second_factor(self, mock_verify):
+        request = self.factory.get("/oauth/v1/me", HTTP_AUTHORIZATION="Bearer password-only")
+
+        for claims in ({}, {"vm_2fa": False}, {"vm_2fa": "true"}):
+            mock_verify.return_value = {"uid": "uid_123", **claims}
+            with self.subTest(claims=claims), self.assertRaisesMessage(AuthenticationFailed, "segunda etapa"):
+                self.authenticator.authenticate(request)
 
     @patch("apps.auth.services.verify_id_token")
     def test_rejects_invalid_token(self, mock_verify):
@@ -46,7 +55,7 @@ class FirebaseTokenAuthenticationTests(TestCase):
 
     @patch("apps.auth.services.verify_id_token")
     def test_rejects_token_for_unknown_user(self, mock_verify):
-        mock_verify.return_value = {"uid": "uid_unknown"}
+        mock_verify.return_value = {"uid": "uid_unknown", "vm_2fa": True}
         request = self.factory.get(
             "/oauth/v1/me", HTTP_AUTHORIZATION="Bearer good-token"
         )
@@ -58,7 +67,7 @@ class FirebaseTokenAuthenticationTests(TestCase):
     def test_rejects_deactivated_user(self, mock_verify):
         self.user.active = False
         self.user.save(update_fields=["active"])
-        mock_verify.return_value = {"uid": "uid_123"}
+        mock_verify.return_value = {"uid": "uid_123", "vm_2fa": True}
         request = self.factory.get(
             "/oauth/v1/me", HTTP_AUTHORIZATION="Bearer good-token"
         )

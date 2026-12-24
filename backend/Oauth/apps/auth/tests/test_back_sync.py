@@ -276,7 +276,7 @@ class ConcurrentIdentityChangeTests(TestCase):
         client = APIClient()
         client.credentials(HTTP_AUTHORIZATION="Bearer fake-token")
         with (
-            patch("apps.auth.services.verify_id_token", return_value={"uid": admin.firebase_uid}),
+            patch("apps.auth.services.verify_id_token", return_value={"uid": admin.firebase_uid, "vm_2fa": True}),
             patch("apps.auth.services.set_user_role"),
             patch("apps.auth.views.users.get_object_or_404", deactivated_by_someone_else_after_the_read),
         ):

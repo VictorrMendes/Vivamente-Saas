@@ -19,7 +19,7 @@ class RequestIdPropagationTests(TestCase):
         client = APIClient()
         with patch(
             "apps.auth.services.verify_id_token",
-            return_value={"uid": user.firebase_uid},
+            return_value={"uid": user.firebase_uid, "vm_2fa": True},
         ):
             client.credentials(HTTP_AUTHORIZATION="Bearer fake-token")
             response = client.get("/oauth/v1/me")

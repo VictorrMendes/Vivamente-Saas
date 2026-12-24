@@ -1,12 +1,13 @@
 from rest_framework.authentication import BaseAuthentication
 from rest_framework.exceptions import AuthenticationFailed
+from rest_framework.request import Request
 
 from apps.auth import services
 from apps.auth.models import OauthUser
 
 
 class FirebaseTokenAuthentication(BaseAuthentication):
-    def authenticate(self, request):
+    def authenticate(self, request: Request) -> tuple[OauthUser, dict] | None:
         auth_header = request.headers.get("Authorization", "")
 
         if not auth_header.startswith("Bearer "):
@@ -18,6 +19,10 @@ class FirebaseTokenAuthentication(BaseAuthentication):
             claims = services.verify_id_token(id_token)
         except services.FirebaseAuthError as exc:
             raise AuthenticationFailed(str(exc)) from exc
+
+        # Sem a marca, o token veio só da senha (ex.: direto do Firebase).
+        if claims.get(services.SECOND_FACTOR_CLAIM) is not True:
+            raise AuthenticationFailed("Sessao sem a segunda etapa. Entre novamente.")
 
         try:
             user = OauthUser.objects.get(firebase_uid=claims["uid"])

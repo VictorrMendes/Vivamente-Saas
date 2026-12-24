@@ -6,11 +6,14 @@ from firebase_admin import auth as firebase_auth
 from firebase_admin import credentials
 from rest_framework import exceptions
 from rest_framework.authentication import BaseAuthentication
+from rest_framework.request import Request
 
 from .dev_tokens import decode_dev_token
 from .models import User
 
 FIREBASE_CLOCK_SKEW_SECONDS = 5
+# Marca que o Oauth grava na sessão aberta com o código por e-mail (ADR 0003).
+SECOND_FACTOR_CLAIM = "vm_2fa"
 
 
 def _get_firebase_app():
@@ -25,7 +28,7 @@ def _get_firebase_app():
 
 
 class FirebaseAuthentication(BaseAuthentication):
-    def authenticate(self, request):
+    def authenticate(self, request: Request) -> tuple[User, None] | None:
         header = request.headers.get("Authorization", "")
         if not header.startswith("Bearer "):
             return None
@@ -41,6 +44,9 @@ class FirebaseAuthentication(BaseAuthentication):
                 )
             except Exception as exc:
                 raise exceptions.AuthenticationFailed("Token inválido ou expirado") from exc
+            # Sem a marca, o token veio só da senha (ex.: direto do Firebase).
+            if claims.get(SECOND_FACTOR_CLAIM) is not True:
+                raise exceptions.AuthenticationFailed("Sessão sem a segunda etapa. Entre novamente.")
 
         # A role de negocio vem sempre do User local, nunca da claim do
         # Firebase - o Oauth e quem decide/propaga role via API interna

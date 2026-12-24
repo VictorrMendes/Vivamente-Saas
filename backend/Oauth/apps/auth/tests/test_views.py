@@ -28,7 +28,7 @@ class RegisterViewTests(TestCase):
     def _authenticate_as(self, user):
         patcher = patch(
             "apps.auth.services.verify_id_token",
-            return_value={"uid": user.firebase_uid},
+            return_value={"uid": user.firebase_uid, "vm_2fa": True},
         )
         patcher.start()
         self.addCleanup(patcher.stop)
@@ -180,7 +180,7 @@ class MeViewTests(TestCase):
     def _authenticate(self):
         patcher = patch(
             "apps.auth.services.verify_id_token",
-            return_value={"uid": self.user.firebase_uid},
+            return_value={"uid": self.user.firebase_uid, "vm_2fa": True},
         )
         patcher.start()
         self.addCleanup(patcher.stop)
@@ -208,7 +208,7 @@ class LogoutViewTests(TestCase):
         )
         patcher = patch(
             "apps.auth.services.verify_id_token",
-            return_value={"uid": self.user.firebase_uid},
+            return_value={"uid": self.user.firebase_uid, "vm_2fa": True},
         )
         patcher.start()
         self.addCleanup(patcher.stop)
@@ -404,7 +404,7 @@ class EmailResendViewTests(TestCase):
         )
         patcher = patch(
             "apps.auth.services.verify_id_token",
-            return_value={"uid": self.user.firebase_uid},
+            return_value={"uid": self.user.firebase_uid, "vm_2fa": True},
         )
         patcher.start()
         self.addCleanup(patcher.stop)
@@ -513,7 +513,7 @@ class UserListViewTests(TestCase):
         )
         patcher = patch(
             "apps.auth.services.verify_id_token",
-            return_value={"uid": self.admin.firebase_uid},
+            return_value={"uid": self.admin.firebase_uid, "vm_2fa": True},
         )
         patcher.start()
         self.addCleanup(patcher.stop)
@@ -557,7 +557,7 @@ class UserDetailViewTests(TestCase):
         )
         patcher = patch(
             "apps.auth.services.verify_id_token",
-            return_value={"uid": self.admin.firebase_uid},
+            return_value={"uid": self.admin.firebase_uid, "vm_2fa": True},
         )
         patcher.start()
         self.addCleanup(patcher.stop)
@@ -694,7 +694,7 @@ class RoleListViewTests(TestCase):
         )
         patcher = patch(
             "apps.auth.services.verify_id_token",
-            return_value={"uid": self.user.firebase_uid},
+            return_value={"uid": self.user.firebase_uid, "vm_2fa": True},
         )
         patcher.start()
         self.addCleanup(patcher.stop)
@@ -718,7 +718,7 @@ class UserRoleUpdateViewTests(TestCase):
         )
         patcher = patch(
             "apps.auth.services.verify_id_token",
-            return_value={"uid": self.admin.firebase_uid},
+            return_value={"uid": self.admin.firebase_uid, "vm_2fa": True},
         )
         patcher.start()
         self.addCleanup(patcher.stop)
@@ -762,7 +762,7 @@ class TokenRevokeViewTests(TestCase):
         )
         patcher = patch(
             "apps.auth.services.verify_id_token",
-            return_value={"uid": self.user.firebase_uid},
+            return_value={"uid": self.user.firebase_uid, "vm_2fa": True},
         )
         patcher.start()
         self.addCleanup(patcher.stop)

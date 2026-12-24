@@ -21,7 +21,7 @@ class AdminGuardTests(TestCase):
             patcher = patch(f"apps.auth.services.{name}")
             self.firebase[name] = patcher.start()
             self.addCleanup(patcher.stop)
-        token = patch("apps.auth.services.verify_id_token", return_value={"uid": self.admin.firebase_uid})
+        token = patch("apps.auth.services.verify_id_token", return_value={"uid": self.admin.firebase_uid, "vm_2fa": True})
         token.start()
         self.addCleanup(token.stop)
 

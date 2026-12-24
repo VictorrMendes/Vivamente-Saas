@@ -25,7 +25,7 @@ class SessionLimitTests(TestCase):
         self.assertEqual(codes, [401] * 5 + [429])
         self.assertEqual(login.call_count, 5)
 
-    @patch("apps.auth.services.verify_id_token", return_value={"uid": "limits"})
+    @patch("apps.auth.services.verify_id_token", return_value={"uid": "limits", "vm_2fa": True})
     @patch("apps.auth.services.login_with_password", side_effect=services.FirebaseAuthError("bad credentials"))
     def test_valid_bearer_cannot_bypass_login_limit(self, login, verify):
         responses = [self.client.post("/oauth/v1/login", {"email": "limits@example.com", "password": "invalid"},
@@ -33,7 +33,7 @@ class SessionLimitTests(TestCase):
         self.assertEqual([r.status_code for r in responses], [401] * 5 + [429])
         self.assertEqual(login.call_count, 5)
 
-    @patch("apps.auth.services.verify_id_token", return_value={"uid": "limits"})
+    @patch("apps.auth.services.verify_id_token", return_value={"uid": "limits", "vm_2fa": True})
     def test_valid_bearer_cannot_bypass_forgot_password_limit(self, verify):
         codes = [self.client.post("/oauth/v1/password/forgot", {"email": "nobody@example.com"},
             format="json", HTTP_AUTHORIZATION="Bearer valid-test").status_code for _ in range(6)]

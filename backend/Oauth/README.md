@@ -33,6 +33,9 @@ anterior. Limites: 5 códigos por conta a cada 10 minutos e 10 tentativas por mi
 serviço do Firebase precisa poder assinar custom tokens (chave em `FIREBASE_CREDENTIALS_PATH`), e sem
 o Resend ninguém entra.
 
+O Oauth e o Back recusam com `401` qualquer ID token sem `vm_2fa: true`, inclusive os emitidos antes desta
+regra: quem estava logado entra de novo uma vez.
+
 ## Administração de contas
 
 Feita pela tela **Usuários** da Plataforma, só para `ADMIN` (ADR 0002); o Oauth

@@ -11,7 +11,7 @@ class FirebaseTokenAuthenticationScheme(OpenApiAuthenticationExtension):
             "scheme": "bearer",
             "bearerFormat": "Firebase ID Token",
             "description": (
-                "Token obtido em POST /oauth/v1/login ou "
+                "Token obtido em POST /oauth/v1/login/verify ou "
                 "POST /oauth/v1/refresh. Envie como "
                 "'Authorization: Bearer <idToken>'."
             ),
@@ -32,5 +32,5 @@ class RefreshCookieAuthenticationScheme(OpenApiAuthenticationExtension):
             "type": "apiKey",
             "in": "cookie",
             "name": "refresh_token",
-            "description": "Cookie httpOnly emitido em POST /oauth/v1/login; enviado pelo navegador com credentials.",
+            "description": "Cookie httpOnly emitido em POST /oauth/v1/login/verify; enviado pelo navegador com credentials.",
         }
