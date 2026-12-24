@@ -33,7 +33,6 @@
 .profileCard { min-width: 0; background: #f5f5ed; color: #183a30; border-radius: 12px; overflow: hidden; box-shadow: 0 20px 45px #102e2a30; rotate: 2deg; }
 .profileCard :global(.professional-portrait) { aspect-ratio: 5 / 4; border-radius: 0; }
 .profileCard :global(.portrait-placeholder) { background: #cad7c2; }
-.profileCard :global(.portrait-caption) { display: none; }
 .profileCaption { padding: 24px 26px; }
 .profileCaption > span { font-size: 9px; letter-spacing: .12em; }
 .profileCaption h2 { font-size: 28px; margin-top: 9px; }
@@ -109,7 +108,6 @@
   .heroNote { margin-top: 16px; line-height: 1.7; }
   .profileCard { width: 100%; max-width: 520px; margin-inline: auto; rotate: none; display: grid; grid-template-columns: minmax(88px, .65fr) minmax(0, 1fr); align-items: stretch; }
   .profileCard :global(.professional-portrait) { aspect-ratio: auto; min-height: 160px; height: 100%; }
-  .profileCard :global(.portrait-placeholder) > span:first-child { font-size: 56px; }
   .profileCaption { padding: 20px 16px; align-self: center; }
   .profileCaption h2 { font-size: 24px; }
   .introStrip > div { flex-direction: column; gap: 16px; }
