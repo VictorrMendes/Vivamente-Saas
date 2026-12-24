@@ -6,6 +6,8 @@ from rest_framework.exceptions import ValidationError
 from apps.notifications.models import Notification
 from apps.packages.models import Package
 
+from apps.clients.models import Client
+
 from ..models import Appointment, AvailabilitySlot
 
 OVERLAP_ERROR = {"starts_at": "Já existe um agendamento nesse horário para este profissional."}
@@ -16,6 +18,16 @@ def validate_ownership(professional, client, service):
         raise ValidationError({"client": "Cliente não pertence a este profissional."})
     if service and service.professional_id != professional.id:
         raise ValidationError({"service": "Serviço não pertence a este profissional."})
+
+
+def validate_client_change(appointment: Appointment, client: Client) -> None:
+    # Prontuário e cobrança guardam o paciente: trocá-lo na consulta deixaria os dois no paciente anterior.
+    if client == appointment.client:
+        return
+    if hasattr(appointment, "clinical_record") or hasattr(appointment, "payment"):
+        raise ValidationError(
+            {"client": "Esta consulta já tem prontuário ou cobrança: crie uma nova consulta para outro paciente."}
+        )
 
 
 def validate_package_ownership(professional, client, package):

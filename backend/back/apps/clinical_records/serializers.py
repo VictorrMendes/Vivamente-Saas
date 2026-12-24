@@ -61,3 +61,10 @@ class ClinicalRecordWriteSerializer(serializers.ModelSerializer):
         elif len(value) > CLINICAL_BLOCK_MAX:
             raise serializers.ValidationError(f"O texto pode ter no máximo {CLINICAL_BLOCK_MAX} caracteres.")
         return value
+
+
+class ClinicalRecordPatientSerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    name = serializers.CharField()
+    total_records = serializers.IntegerField()
+    last_recorded_at = serializers.DateTimeField(allow_null=True)

@@ -1,8 +1,13 @@
 from datetime import date
+from unittest.mock import patch
+
+from django.db import IntegrityError, transaction
+from django.utils import timezone
 
 from apps.accounts.models import User
 from apps.clients.models import Client
 from apps.payments.models import Payment
+from apps.payments.views import PaymentViewSet
 from apps.professionals.models import Professional
 from tests.base import AuthenticatedAPITestCase
 
@@ -183,3 +188,46 @@ class PaymentBalanceTests(AuthenticatedAPITestCase):
         self.assertEqual(data["received_total"], "0.00")
         self.assertEqual(data["pending_total"], "0.00")
         self.assertEqual(data["sessions_count"], 0)
+
+
+class PaymentIntegrityTests(AuthenticatedAPITestCase):
+    def setUp(self):
+        self.user = User.objects.create(firebase_uid="ther-int", email="i@teste.com", role=User.THERAPIST)
+        self.prof = Professional.objects.create(user=self.user, slug="terapeuta-int", full_name="I")
+        self.patient = Client.objects.create(professional=self.prof, name="Paciente")
+        self.login(self.user)
+
+    def _payment(self, **extra):
+        return Payment.objects.create(professional=self.prof, client=self.patient, amount="100.00", **extra)
+
+    def test_stale_edit_does_not_turn_a_paid_charge_back_into_pending(self):
+        payment = self._payment()
+        read_before_lock = PaymentViewSet.get_object
+
+        def paid_by_someone_else_after_the_read(view):
+            stale = read_before_lock(view)
+            Payment.objects.filter(pk=stale.pk).update(status=Payment.PAID, paid_at=timezone.now())
+            return stale
+
+        with patch.object(PaymentViewSet, "get_object", paid_by_someone_else_after_the_read):
+            response = self.client.patch(f"/api/v1/payments/{payment.id}", {"description": "nota"}, format="json")
+
+        self.assertEqual(response.status_code, 200)
+        payment.refresh_from_db()
+        self.assertEqual((payment.status, payment.description), (Payment.PAID, "nota"))
+        self.assertIsNotNone(payment.paid_at)
+
+    def test_negative_amount_is_refused(self):
+        response = self.client.post("/api/v1/payments", {"client": self.patient.id, "amount": "-1"}, format="json")
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("amount", response.content.decode())
+        payment = self._payment()
+        response = self.client.patch(f"/api/v1/payments/{payment.id}", {"amount": "-0.01"}, format="json")
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(
+            self.client.post("/api/v1/payments", {"client": self.patient.id, "amount": "0"}, format="json").status_code, 201
+        )
+
+    def test_database_refuses_negative_amount(self):
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            Payment.objects.create(professional=self.prof, client=self.patient, amount="-1.00")

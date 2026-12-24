@@ -1,6 +1,7 @@
 """Marcar e editar consultas (inclusive séries recorrentes)."""
 from django.db import IntegrityError, transaction
 from rest_framework.exceptions import ValidationError
+from rest_framework.serializers import BaseSerializer
 
 from apps.accounts.models import User
 from config.mixins import resolve_own_professional_or_403
@@ -11,6 +12,7 @@ from .rules import (
     OVERLAP_ERROR,
     lock_package,
     notify_if_package_low,
+    validate_client_change,
     validate_no_overlap,
     validate_ownership,
     validate_package,
@@ -91,13 +93,14 @@ def _update_notes_and_price(serializer):
     serializer.save()
 
 
-def _update_schedule_and_details(serializer):
+def _update_schedule_and_details(serializer: BaseSerializer) -> None:
     instance = serializer.instance
     validated = serializer.validated_data
     professional = validated.get("professional", instance.professional)
     client = validated.get("client", instance.client)
 
     validate_ownership(professional, client, validated.get("service", instance.service))
+    validate_client_change(instance, client)
     package = validated.get("package", instance.package)
     package = lock_package(package.pk) if package is not None else None
     if "package" in validated:

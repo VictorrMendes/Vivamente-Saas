@@ -24,6 +24,23 @@ class ClinicalRecordAccessTests(AuthenticatedAPITestCase):
             client=self.client_a, professional=self.prof_a, author=self.therapist_a, content="Conteudo sigiloso A"
         )
 
+    def test_patients_summary_is_scoped_and_has_no_clinical_content(self):
+        Client.objects.create(professional=self.prof_a, name="Sem registro")
+        self.login(self.therapist_a)
+        response = self.client.get("/api/v1/clinical-records/patients")
+        self.assertEqual(response.status_code, 200)
+        rows = response.json()["data"]
+        self.assertEqual([(r["name"], r["total_records"]) for r in rows], [("Cliente A", 1), ("Sem registro", 0)])
+        self.assertIsNotNone(rows[0]["last_recorded_at"])
+        self.assertIsNone(rows[1]["last_recorded_at"])
+        self.assertNotIn("sigiloso", response.content.decode())
+        found = self.client.get("/api/v1/clinical-records/patients?search=sem").json()["data"]
+        self.assertEqual([r["name"] for r in found], ["Sem registro"])
+
+    def test_admin_cannot_list_clinical_record_patients(self):
+        self.login(self.admin)
+        self.assertEqual(self.client.get("/api/v1/clinical-records/patients").status_code, 403)
+
     def test_admin_cannot_list_clinical_records(self):
         self.login(self.admin)
         response = self.client.get("/api/v1/clinical-records")

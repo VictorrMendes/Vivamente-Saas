@@ -119,7 +119,7 @@ Campos de `Professional`: `id, user, user_email, slug, full_name, bio, photo_url
 |---|---|---|---|
 | GET/POST/PATCH/DELETE | `/api/v1/services` | terapeuta gerencia os próprios; ADMIN, qualquer um | `?modality=`, `?professional=`, `?ordering=name\|price\|created_at` |
 
-Campos: `id, professional, name, description, duration_minutes, price, modality, created_at`. `modality`: `ONLINE` \| `IN_PERSON` \| `BOTH`.
+Campos: `id, professional, name, description, duration_minutes, price, modality, created_at`. `modality`: `ONLINE` \| `IN_PERSON` \| `BOTH`. `price` não aceita valor negativo (400).
 
 ---
 
@@ -193,6 +193,8 @@ Campos de `Appointment`: `id, professional, client, service, package, starts_at,
 - `modality`: `ONLINE` \| `IN_PERSON` \| `HYBRID` (opcional)
 - `call_link`: URL validada (opcional)
 - `package`: id de um `Package` (§12), opcional — **bloqueia (400)** se o pacote estiver cancelado/concluído/expirado ou sem sessões restantes
+- `price` não aceita valor negativo (400)
+- **Trocar o `client` é bloqueado (400)** quando a consulta já tem prontuário ou cobrança: crie uma nova consulta para o outro paciente
 - **Sobreposição de horário é bloqueada** pelo próprio banco (não só pela API) — dois agendamentos do mesmo profissional nunca se sobrepõem, nem sob concorrência
 
 `PATCH /api/v1/appointments/{id}/reopen` reabre consultas canceladas/recusadas
@@ -265,7 +267,8 @@ Campos: `id, professional, client, name, total_sessions, total_value, status, st
 
 Campos: `id, professional, client, appointment, amount, status, due_date, paid_at, payment_method, description, receipt_number, created_at, updated_at`.
 
-- `status`: `PENDING` \| `PAID` \| `CANCELLED`. Transições: `PENDING→PAID\|CANCELLED`; `PAID`/`CANCELLED` são finais
+- `status`: `PENDING` \| `PAID` \| `CANCELLED`. Transições: `PENDING→PAID\|CANCELLED`; `PAID`/`CANCELLED` são finais, inclusive sob edições simultâneas
+- `amount` não aceita valor negativo (400); zero é aceito
 - `receipt_number` é **sempre gerado pelo servidor** (formato `REC-000123`) — qualquer valor enviado no corpo é ignorado
 - Ao marcar `status: "PAID"`, `paid_at` é preenchido automaticamente com o momento atual se você não mandar um
 - Criar um pagamento com `status` padrão (`PENDING`) notifica o terapeuta automaticamente
@@ -330,6 +333,8 @@ THERAPIST recebe `403`. Campos: `id, user, action, resource, resource_id, metada
   ]
 }
 ```
+`appointments_today`, `sessions_this_month` e `monthly_summary` seguem o calendário de São Paulo (`America/Sao_Paulo`). O total recebido considera as cobranças pagas com vencimento no mês local.
+
 `upcoming_appointments` traz os próximos 5. `recent_activity` traz as últimas 10 ações do **próprio usuário logado** (não da plataforma toda), sem conteúdo sensível. THERAPIST vê só o próprio escopo; ADMIN vê a plataforma inteira.
 
 ---

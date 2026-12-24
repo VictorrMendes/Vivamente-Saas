@@ -5,6 +5,8 @@ from django.utils import timezone
 from apps.accounts.models import User
 from apps.appointments.models import Appointment
 from apps.clients.models import Client
+from apps.clinical_records.models import ClinicalRecord
+from apps.payments.models import Payment
 from apps.professionals.models import Professional
 from tests.base import AuthenticatedAPITestCase
 
@@ -73,3 +75,31 @@ class EditAfterStartTests(AuthenticatedAPITestCase):
                 self.assertEqual(response.status_code, 400)
                 self.assertIn("reabra", response.content.decode())
                 appt.delete()
+
+    def test_client_is_frozen_once_the_appointment_has_a_record_or_charge(self):
+        links = {
+            "prontuário": lambda appt: ClinicalRecord.objects.create(
+                client=self.patient, professional=self.prof, appointment=appt, content="Sessão"
+            ),
+            "cobrança": lambda appt: Payment.objects.create(
+                client=self.patient, professional=self.prof, appointment=appt, amount="100.00"
+            ),
+        }
+        for label, link in links.items():
+            with self.subTest(label):
+                appt = self._appt(Appointment.CONFIRMED)
+                link(appt)
+                response = self._patch(appt, {"client": self.other.id})
+                self.assertEqual(response.status_code, 400)
+                self.assertIn("nova consulta", response.content.decode())
+                appt.refresh_from_db()
+                self.assertEqual(appt.client, self.patient)
+                # O resto continua editável, inclusive reenviando o mesmo paciente.
+                self.assertEqual(self._patch(appt, {"client": self.patient.id, "notes": "ok"}).status_code, 200)
+                appt.delete()
+
+    def test_negative_price_is_refused(self):
+        appt = self._appt(Appointment.CONFIRMED)
+        response = self._patch(appt, {"price": "-1"})
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("price", response.content.decode())

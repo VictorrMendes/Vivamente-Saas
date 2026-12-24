@@ -1,6 +1,7 @@
 from django.db import transaction
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
+from rest_framework.serializers import BaseSerializer
 
 from apps.accounts.models import User
 from apps.notifications.models import Notification
@@ -45,8 +46,11 @@ def create_payment(user, serializer):
         )
 
 
-def update_payment(serializer):
-    instance = serializer.instance
+@transaction.atomic
+def update_payment(serializer: BaseSerializer) -> None:
+    # Relê travando a linha: o save grava todos os campos, e uma leitura velha devolveria PAID para PENDING.
+    instance = Payment.objects.select_for_update().get(pk=serializer.instance.pk)
+    serializer.instance = instance
     client = serializer.validated_data.get("client", instance.client)
     appointment = serializer.validated_data.get("appointment", instance.appointment)
     professional = serializer.validated_data.get("professional", instance.professional)

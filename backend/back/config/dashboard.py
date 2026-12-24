@@ -19,7 +19,7 @@ from apps.professionals.models import Professional
 from .responses import envelope
 
 
-def _compute_metrics(user):
+def _compute_metrics(user: User) -> dict:
     if user.role == User.ADMIN:
         leads = Lead.objects.all()
         clients = Client.objects.all()
@@ -34,7 +34,7 @@ def _compute_metrics(user):
         appointments = Appointment.objects.filter(professional=professional)
         payments = Payment.objects.filter(professional=professional)
 
-    now = timezone.now()
+    now = timezone.localtime()
     active_appointments = appointments.exclude(status__in=Appointment.RELEASED_STATUSES)
     this_month_appointments = active_appointments.filter(starts_at__year=now.year, starts_at__month=now.month)
 

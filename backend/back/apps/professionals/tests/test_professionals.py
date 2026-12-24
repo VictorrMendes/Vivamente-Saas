@@ -63,6 +63,16 @@ class ProfessionalIsolationTests(AuthenticatedAPITestCase):
         self.prof_a.refresh_from_db()
         self.assertEqual(self.prof_a.user_id, self.therapist_a.id)
 
+    def test_admin_cannot_reassign_professional_owner(self):
+        other = User.objects.create(firebase_uid="ther-c", email="c@teste.com", role=User.THERAPIST)
+        self.login(self.admin)
+        url = f"/api/v1/professionals/{self.prof_a.id}"
+        self.assertEqual(self.client.patch(url, {"user": other.id}, format="json").status_code, 400)
+        response = self.client.patch(url, {"user": self.therapist_a.id, "bio": "Revisada"}, format="json")
+        self.assertEqual(response.status_code, 200)
+        self.prof_a.refresh_from_db()
+        self.assertEqual(self.prof_a.user_id, self.therapist_a.id)
+
     def test_therapist_can_update_own_professional(self):
         self.login(self.therapist_a)
         response = self.client.patch(
