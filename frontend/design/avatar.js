@@ -1,10 +1,10 @@
 // Desenho do terapeuta: pessoa na poltrona com um caderno aberto (ADR 0004).
-// Usado pela Loja e pela Plataforma. O Back guarda só as cinco escolhas, e cada número é a
+// Usado pela Loja e pela Plataforma. O Back guarda só as seis escolhas, e cada número é a
 // posição nas listas abaixo: opção nova entra no FIM, e a quantidade muda junto em
 // backend/back/apps/professionals/validators.py (AVATAR_OPTIONS).
 // O resultado vai para innerHTML: só entram textos deste arquivo, nunca do usuário.
 
-// curto de lado, longo, coque, cacheado, curto com barba
+// curto de lado, longo, coque, cacheado, curto repicado
 const HAIR_BACK = [
   '',
   '<path d="M54 84c0-44 92-44 92 0v66c-14 12-78 12-92 0z"/>',
@@ -17,9 +17,10 @@ const HAIR_TOP = [
   '<path d="M60 92c-4-54 84-58 80 0-10-10-24-20-32-34-8 16-28 24-48 34z"/>',
   '<path d="M61 84c0-50 78-50 78 0-12-24-66-24-78 0z"/>',
   '<path d="M64 78c6-32 66-32 72 0-18-16-54-16-72 0z"/>',
-  '<path d="M62 80c-4-46 72-50 76-4-20 0-36-6-46-16-6 12-16 18-30 20zM64 98c2 48 70 48 72 0-6 16-14 20-24 18-8-3-16-3-24 0-10 2-18-2-24-18z"/>',
+  '<path d="M62 80c-4-46 72-50 76-4-20 0-36-6-46-16-6 12-16 18-30 20z"/>',
 ];
-const BEARD = 4;
+// sem barba, com barba (na cor do cabelo)
+const BEARD = ['', '<path data-beard="" d="M64 98c2 48 70 48 72 0-6 16-14 20-24 18-8-3-16-3-24 0-10 2-18-2-24-18z"/>'];
 // do mais claro ao mais escuro
 const SKIN = ['#e8bc98', '#dda982', '#c68b64', '#a9714c', '#8a5a3c', '#6b432e'];
 // preto, castanho escuro, castanho, loiro, ruivo, grisalho
@@ -34,7 +35,7 @@ const CHAIR = [
   ['#c3a77b', '#aa8e64', '#f1e0c0', '#2f6b5b'],
 ];
 
-const LISTS = { hair: HAIR_TOP, skin: SKIN, hair_color: HAIR_COLOR, outfit: OUTFIT, chair: CHAIR };
+const LISTS = { hair: HAIR_TOP, beard: BEARD, skin: SKIN, hair_color: HAIR_COLOR, outfit: OUTFIT, chair: CHAIR };
 
 const isChoice = (value) =>
   typeof value === 'object' && value !== null &&
@@ -61,7 +62,7 @@ export function avatarDrawing(value) {
   const hair = HAIR_COLOR[value.hair_color];
   const clothes = OUTFIT[value.outfit];
   const [chair, shade, pants, background] = CHAIR[value.chair];
-  const beard = value.hair === BEARD;
+  const beard = value.beard === 1;
   const head = 'transform="translate(89 25) scale(1.03)"';
   const hand = `<path d="M126 282c4-9 20-9 24-1v17c-4 8-18 9-24 1z" fill="${skin}"/><path d="M138 287h12M138 294h11" stroke="#000" opacity=".16" stroke-width="2" stroke-linecap="round"/>`;
   const legs = 'M122 336c0-22 28-34 70-34s72 14 72 38v20c0 13-10 18-26 18H146c-14 0-24-8-24-22z';
@@ -75,7 +76,7 @@ export function avatarDrawing(value) {
     '<path d="M147 297c-3-23 0-40 8-54M237 297c3-23 0-40-8-54" fill="none" stroke="#000" stroke-width="3" opacity=".14" stroke-linecap="round"/>' +
     `<g ${head}><path d="M84 120h32v36c-6 14-26 14-32 0z" fill="${skin}"/><path d="M84 132c10 10 24 10 32 0v12c-10 6-24 6-32-4z" opacity=".16"/>` +
     `<ellipse cx="100" cy="94" rx="36" ry="43" fill="${skin}"/><path d="M118 57c24 14 24 62-4 77 10-22 12-52 4-77z" opacity=".08"/>` +
-    `<g fill="${hair}">${HAIR_TOP[value.hair]}</g>` +
+    `<g fill="${hair}">${HAIR_TOP[value.hair]}${BEARD[value.beard]}</g>` +
     '<g fill="none" stroke="#1b1411" stroke-width="2.6" stroke-linecap="round"><path d="M80 94q5-5 10 0M110 94q5-5 10 0"/>' +
     // com barba a boca precisa ser clara para aparecer
     `<path d="M91 ${beard ? 117 : 114}q9 ${beard ? 5 : 7} 18 0"${beard ? ' stroke="#f3e3d6"' : ''}/><path d="M100 97l-3 9h5" opacity=".45"/></g></g>` +

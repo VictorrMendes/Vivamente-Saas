@@ -1,6 +1,7 @@
-/** As cinco escolhas do terapeuta, cada uma a posição numa lista (ver docs/adr/0004). */
+/** As seis escolhas do terapeuta, cada uma a posição numa lista (ver docs/adr/0004). */
 export interface Avatar {
   hair: number;
+  beard: number;
   skin: number;
   hair_color: number;
   outfit: number;

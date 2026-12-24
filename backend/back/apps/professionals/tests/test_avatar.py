@@ -6,14 +6,14 @@ from apps.professionals.models import Professional
 from apps.professionals.validators import validate_avatar
 from tests.base import AuthenticatedAPITestCase
 
-DRAWING = {"hair": 1, "skin": 2, "hair_color": 0, "outfit": 3, "chair": 1}
+DRAWING = {"hair": 1, "beard": 1, "skin": 2, "hair_color": 0, "outfit": 3, "chair": 1}
 
 
 class ValidateAvatarTests(SimpleTestCase):
     def test_accepts_no_drawing_and_every_limit_of_each_choice(self):
         validate_avatar(None)
         validate_avatar(dict.fromkeys(DRAWING, 0))
-        validate_avatar({"hair": 4, "skin": 5, "hair_color": 5, "outfit": 5, "chair": 3})
+        validate_avatar({"hair": 4, "beard": 1, "skin": 5, "hair_color": 5, "outfit": 5, "chair": 3})
 
     def test_rejects_anything_that_is_not_a_complete_known_choice(self):
         for value in (
@@ -24,6 +24,9 @@ class ValidateAvatarTests(SimpleTestCase):
             {"hair": 1},
             {**DRAWING, "extra": 1},
             {**DRAWING, "hair": 5},
+            {**DRAWING, "beard": 2},
+            {**DRAWING, "beard": False},
+            {key: value for key, value in DRAWING.items() if key != "beard"},
             {**DRAWING, "skin": -1},
             {**DRAWING, "chair": "1"},
             {**DRAWING, "chair": 1.0},

@@ -6,9 +6,9 @@ import { ProfessionalPortrait } from "./professional-portrait";
 
 afterEach(cleanup);
 
-const DRAWING: Avatar = { hair: 1, skin: 2, hair_color: 0, outfit: 3, chair: 1 };
+const DRAWING: Avatar = { hair: 1, beard: 0, skin: 2, hair_color: 0, outfit: 3, chair: 1 };
 // Mesmos limites de AVATAR_OPTIONS em backend/back/apps/professionals/validators.py.
-const TOTALS: Avatar = { hair: 5, skin: 6, hair_color: 6, outfit: 6, chair: 4 };
+const TOTALS: Avatar = { hair: 5, beard: 2, skin: 6, hair_color: 6, outfit: 6, chair: 4 };
 const drawn = "Ilustração de Ana na poltrona, com um caderno";
 
 describe("avatarDrawing", () => {
@@ -20,6 +20,15 @@ describe("avatarDrawing", () => {
         expect(drawing?.background).toMatch(/^#[0-9a-f]{6}$/i);
       }
       expect(avatarDrawing({ ...DRAWING, [key]: TOTALS[key] })).toBeNull();
+    }
+  });
+
+  it("a barba é uma escolha à parte, em qualquer cabelo", () => {
+    for (let hair = 0; hair < TOTALS.hair; hair++) {
+      const without = avatarDrawing({ ...DRAWING, hair })!.markup;
+      const withBeard = avatarDrawing({ ...DRAWING, hair, beard: 1 })!.markup;
+      expect(without).not.toContain("data-beard");
+      expect(withBeard).toContain("data-beard");
     }
   });
 

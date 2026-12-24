@@ -10,7 +10,7 @@ identidade visual vive em um lugar só.
 - [`tokens.css`](./tokens.css) — variáveis CSS para cores (marca, neutros, semânticas), tipografia, espaçamento, raio, sombra e tema claro/escuro (`:root` e `@media (prefers-color-scheme: dark)` / `[data-theme="dark"]`). Fonte única de verdade.
 - [`tailwind-preset.js`](./tailwind-preset.js) — preset Tailwind que mapeia os tokens para classes utilitárias (`bg-primary-600`, `rounded-lg`, `font-display`, etc.) lendo as variáveis CSS de `tokens.css`.
 - [`components.md`](./components.md) — especificação detalhada de componentes (variantes, tamanhos, estados, comportamento, acessibilidade e responsividade para formulários, feedback, navegação, dados, etc.).
-- [`avatar.js`](./avatar.js) — desenho do terapeuta (pessoa na poltrona) e a poltrona da marca, em SVG, a partir de cinco escolhas. Usado pela Loja e pela Plataforma; a ordem das listas é contrato com o Back ([ADR 0004](../../docs/adr/0004-desenho-do-terapeuta-escolhido-por-ele.md)).
+- [`avatar.js`](./avatar.js) — desenho do terapeuta (pessoa na poltrona) e a poltrona da marca, em SVG, a partir de seis escolhas. Usado pela Loja e pela Plataforma; a ordem das listas é contrato com o Back ([ADR 0004](../../docs/adr/0004-desenho-do-terapeuta-escolhido-por-ele.md)).
 - [`preview.html`](./preview.html) — catálogo visual estático com amostras de todos os tokens e componentes para abertura direta no navegador (sem necessidade de build).
 - [`package.json`](./package.json) — manifesto privado (`@vivamente/design`) exportando `tokens.css`, `tailwind-preset.js`, `components.md` e `avatar.js`.
 
