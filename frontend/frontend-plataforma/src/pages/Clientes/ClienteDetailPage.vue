@@ -64,12 +64,18 @@ const detailOf = useAppointmentDetail(services);
 const appointmentLabel = (appt: Appointment) => `${formatDateTime(appt.startsAt)} — ${detailOf(appt)}`;
 
 type Tab = 'geral' | 'consultas' | 'prontuario';
-const tab = ref<Tab>(route.hash === '#prontuario' && isTherapist.value ? 'prontuario' : 'geral');
+const fromRecords = route.path.startsWith('/prontuarios/');
+const tab = ref<Tab>((fromRecords || route.hash === '#prontuario') && isTherapist.value ? 'prontuario' : 'geral');
 const tabs = computed(() => [
   { key: 'geral' as const, label: 'Visão geral' },
   { key: 'consultas' as const, label: 'Consultas', count: appointments.value.length },
   ...(isTherapist.value ? [{ key: 'prontuario' as const, label: 'Prontuário', count: records.pagination.value?.total }] : []),
 ]);
+
+// Dado clínico só trafega (e só gera "view" na auditoria) quando o terapeuta abre a aba.
+watch(tab, (key) => {
+  if (key === 'prontuario' && isTherapist.value && !records.pagination.value && !records.loading.value) records.load(clientId.value);
+}, { immediate: true });
 
 async function saveClient(data: NewClient) {
   const ok = await update(clientId.value, data);
@@ -103,13 +109,12 @@ onMounted(() => {
   loadAppointments(clientId.value);
   loadServices();
   reloadActivePackage();
-  if (isTherapist.value) records.load(clientId.value);
 });
 </script>
 
 <template>
   <div>
-    <RouterLink to="/clientes" class="text-body-sm text-text-muted hover:text-text">← Voltar para Clientes</RouterLink>
+    <RouterLink :to="fromRecords ? '/prontuarios' : '/clientes'" class="text-body-sm text-text-muted hover:text-text">← Voltar para {{ fromRecords ? 'Prontuários' : 'Clientes' }}</RouterLink>
 
     <p v-if="error" role="alert" class="mt-4 rounded-md bg-error-bg px-4 py-3 text-body-sm text-error">
       {{ error }}

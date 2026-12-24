@@ -20,15 +20,21 @@ export function useAgendaCalendar(appointments: Ref<Appointment[]>, onMonthChang
     return map;
   });
 
-  const attributes = computed(() =>
-    Array.from(byDate.value.keys()).map((dateKey) => ({
-      key: dateKey,
-      dates: [new Date(`${dateKey}T00:00:00`)],
-      dot: true,
-    })),
-  );
+  const dayOf = (dateKey: string) => new Date(`${dateKey}T00:00:00`);
+  const attributes = computed(() => {
+    const todayKey = toDateOnly(today);
+    return [
+      ...Array.from(byDate.value.keys()).map((dateKey) => ({ key: dateKey, dates: [dayOf(dateKey)], dot: true })),
+      { key: 'today', dates: [dayOf(todayKey)], highlight: { fillMode: 'solid' as const } },
+      ...(selectedDate.value === todayKey
+        ? []
+        : [{ key: 'selected', dates: [dayOf(selectedDate.value)], highlight: { fillMode: 'light' as const } }]),
+    ];
+  });
 
-  const selectedDayAppointments = computed(() => byDate.value.get(selectedDate.value) ?? []);
+  const selectedDayAppointments = computed(() =>
+    [...(byDate.value.get(selectedDate.value) ?? [])].sort((a, b) => a.startsAt.localeCompare(b.startsAt)),
+  );
 
   function onDayClick(day: { id: string }) {
     selectedDate.value = day.id;

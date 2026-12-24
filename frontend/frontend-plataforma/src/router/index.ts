@@ -29,11 +29,19 @@ const router = createRouter({
         { path: '', redirect: '/dashboard' },
         { path: 'dashboard', name: 'dashboard', component: () => import('@/pages/Dashboard/DashboardPage.vue') },
         { path: 'agenda', name: 'agenda', component: () => import('@/pages/Agenda/AgendaPage.vue') },
-        { path: 'consultas/:id', name: 'consulta', component: () => import('@/pages/Agenda/SessionPage.vue'), props: true, meta: { roles: ['THERAPIST'] } },
+        { path: 'consultas/:id', name: 'consulta', component: () => import('@/pages/Agenda/SessionPage.vue'), props: true, meta: { roles: ['THERAPIST'], section: '/agenda' } },
         { path: 'leads', name: 'leads', component: () => import('@/pages/Leads/LeadsPage.vue') },
         { path: 'leads/:id', name: 'lead-detail', component: () => import('@/pages/Leads/LeadDetailPage.vue'), props: true },
         { path: 'clientes', name: 'clientes', component: () => import('@/pages/Clientes/ClientesPage.vue') },
         { path: 'clientes/:id', name: 'cliente-detail', component: () => import('@/pages/Clientes/ClienteDetailPage.vue'), props: true },
+        {
+          path: 'prontuarios',
+          name: 'prontuarios',
+          component: () => import('@/pages/Prontuarios/ProntuariosPage.vue'),
+          meta: { roles: ['THERAPIST'] },
+        },
+        // Mesma ficha do cliente, mas dentro da seção Prontuários (menu e "Voltar").
+        { path: 'prontuarios/:id', name: 'prontuario-paciente', component: () => import('@/pages/Clientes/ClienteDetailPage.vue'), props: true, meta: { roles: ['THERAPIST'] } },
         { path: 'servicos', name: 'servicos', component: () => import('@/pages/Servicos/ServicosPage.vue') },
         {
           path: 'institucional',

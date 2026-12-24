@@ -1,5 +1,7 @@
-import { describe, expect, it } from 'vitest';
-import { mount } from '@vue/test-utils';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { flushPromises, mount } from '@vue/test-utils';
+import { createPinia, setActivePinia } from 'pinia';
+import { mockLogin } from '@/test/mockLogin';
 import AppointmentForm from './AppointmentForm.vue';
 import type { Appointment } from '@/types/appointment';
 import type { Client } from '@/types/client';
@@ -257,6 +259,124 @@ describe('AppointmentForm — preenchimento pelo plano do cliente e recorrência
     await wrapper.setProps({ packages: plan }); // resposta lenta de /packages
     expect((control(wrapper, 'Serviço').element as HTMLSelectElement).value).toBe('8');
     expect((control(wrapper, 'Valor').element as HTMLInputElement).value).toBe('333');
+  });
+});
+
+describe('AppointmentForm — completa os dados pela última sessão do cliente', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const value = (wrapper: ReturnType<typeof mountForm>, selector: string) => (wrapper.find(selector).element as HTMLInputElement).value;
+
+  it('preenche valor, link e fim, mostra o contato e não vaza para o cliente seguinte', async () => {
+    setActivePinia(createPinia());
+    mockLogin('THERAPIST');
+    vi.stubGlobal('fetch', vi.fn((url: string) => Promise.resolve(new Response(JSON.stringify({
+      data: url.includes('client=1')
+        ? [{ id: 9, client: 1, startsAt: '2026-09-01T13:00:00Z', endsAt: '2026-09-01T13:50:00Z', status: 'COMPLETED', modality: 'ONLINE', callLink: 'https://call.example.com/maria', price: '180.00' }]
+        : [],
+      pagination: { page: 1, per_page: 10, total: 1, total_pages: 1 },
+    })))));
+    const wrapper = mountForm({ packages: [] });
+    const clientSelect = wrapper.find('select');
+
+    await clientSelect.setValue('1');
+    await flushPromises();
+    expect(value(wrapper, 'input[type=number]')).toBe('180');
+    expect(value(wrapper, 'input[type=url]')).toBe('https://call.example.com/maria');
+    expect(wrapper.findAll('input[type=time]').map((i) => (i.element as HTMLInputElement).value)).toEqual(['09:00', '09:50']);
+    expect(wrapper.text()).toContain('maria@x.com');
+
+    await clientSelect.setValue('2');
+    await flushPromises();
+    expect(value(wrapper, 'input[type=number]')).toBe('0');
+    expect(value(wrapper, 'input[type=url]')).toBe('');
+  });
+
+  it('valor digitado antes de escolher o cliente não é trocado pelo da última sessão', async () => {
+    setActivePinia(createPinia());
+    mockLogin('THERAPIST');
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify({
+      data: [{ id: 9, client: 1, startsAt: '2026-09-01T13:00:00Z', endsAt: '2026-09-01T13:50:00Z', status: 'COMPLETED', price: '180.00' }],
+      pagination: { page: 1, per_page: 10, total: 1, total_pages: 1 },
+    })))));
+    const wrapper = mountForm({ packages: [] });
+    await wrapper.find('input[type=number]').setValue('333');
+    await wrapper.find('select').setValue('1');
+    await flushPromises();
+    expect(value(wrapper, 'input[type=number]')).toBe('333');
+  });
+
+  it('voltar o pacote para "Nenhum" some com o aviso e devolve o valor da última sessão', async () => {
+    setActivePinia(createPinia());
+    mockLogin('THERAPIST');
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify({
+      data: [{ id: 9, client: 1, startsAt: '2026-09-01T13:00:00Z', endsAt: '2026-09-01T13:50:00Z', status: 'COMPLETED', price: '180.00' }],
+      pagination: { page: 1, per_page: 10, total: 1, total_pages: 1 },
+    })))));
+    const wrapper = mountForm({ packages: [], plans: [{ id: 3, name: 'Quinzenal', totalSessions: 4, totalValue: 320 }] });
+    const [client, , pkg] = wrapper.findAll('select');
+    await client!.setValue('1');
+    await flushPromises();
+
+    await pkg!.setValue('-3');
+    expect(value(wrapper, 'input[type=number]')).toBe('80');
+    expect(wrapper.text()).toContain('preenchidos pelo pacote');
+
+    await pkg!.setValue('');
+    await flushPromises();
+    expect(value(wrapper, 'input[type=number]')).toBe('180');
+    expect(wrapper.text()).not.toContain('preenchidos pelo pacote');
+  });
+});
+
+describe('AppointmentForm — troca de cliente com pacote igual ao histórico', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('o serviço e o valor do pacote do novo cliente não são apagados junto com o histórico do anterior', async () => {
+    setActivePinia(createPinia());
+    mockLogin('THERAPIST');
+    vi.stubGlobal('fetch', vi.fn((url: string) => Promise.resolve(new Response(JSON.stringify({
+      data: url.includes('client=1')
+        ? [{ id: 9, client: 1, service: 7, startsAt: '2026-09-01T13:00:00Z', endsAt: '2026-09-01T13:50:00Z', status: 'COMPLETED', price: '150.00' }]
+        : [],
+      pagination: { page: 1, per_page: 10, total: 1, total_pages: 1 },
+    })))));
+    const services = [{ id: 7, name: 'Terapia individual', durationMinutes: 50, price: 200, modality: 'ONLINE' as const }];
+    const onlySecond: Package[] = [{ id: 20, client: 2, service: 7, name: 'Plano 4', totalSessions: 4, totalValue: 600, status: 'ACTIVE', startDate: '2026-01-01', usedSessions: 0, remainingSessions: 4 }];
+    const wrapper = mountForm({ services, packages: onlySecond });
+    const [client, service, pkg] = wrapper.findAll('select');
+
+    await client!.setValue('1');
+    await flushPromises();
+    await client!.setValue('2');
+    await flushPromises();
+
+    expect((pkg!.element as HTMLSelectElement).value).toBe('20');
+    expect((service!.element as HTMLSelectElement).value).toBe('7');
+    expect((wrapper.find('input[type=number]').element as HTMLInputElement).value).toBe('150');
+  });
+});
+
+describe('AppointmentForm — pacote do catálogo no seletor', () => {
+  const plans = [{ id: 3, name: 'Quinzenal', totalSessions: 4, totalValue: 800 }];
+
+  it('lista o modelo, preenche o valor por sessão e envia o id do modelo para atribuir ao salvar', async () => {
+    const wrapper = mountForm({ packages: [], plans });
+    const [client, , pkg] = wrapper.findAll('select');
+    await client!.setValue('1');
+    await pkg!.setValue('-3');
+    expect((wrapper.find('input[type=number]').element as HTMLInputElement).value).toBe('200');
+
+    await wrapper.find('form').trigger('submit.prevent');
+    const [payload, planId] = wrapper.emitted('submit')![0]! as [Record<string, unknown>, number];
+    expect(planId).toBe(3);
+    expect(payload.package).toBeNull();
+
+    // Depois de atribuído, o seletor passa a usar o pacote do cliente (um novo envio não duplica).
+    await wrapper.setProps({
+      packages: [{ id: 30, client: 1, plan: 3, name: 'Quinzenal', totalSessions: 4, totalValue: 800, status: 'ACTIVE', startDate: '2026-01-01', usedSessions: 0, remainingSessions: 4 }],
+    });
+    expect((pkg!.element as HTMLSelectElement).value).toBe('30');
+    expect(pkg!.findAll('option').map((o) => o.element.value)).toEqual(['', '30']);
   });
 });
 

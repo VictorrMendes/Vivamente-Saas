@@ -43,13 +43,29 @@ export interface AppointmentsQuery {
 }
 
 /** Busca todas as páginas do mês exibido — nunca descarta agendamentos silenciosamente além da 1ª página. */
-async function fetchAppointmentsForMonth(params: AppointmentsQuery): Promise<Appointment[]> {
-  const from = new Date(params.year, params.month - 1, 1);
-  const to = new Date(params.year, params.month, 0);
-  const query = new URLSearchParams({ starts_from: startOfMonth(from), starts_to: endOfMonth(to), per_page: '100' });
+function fetchAppointmentsForMonth(params: AppointmentsQuery): Promise<Appointment[]> {
+  const month = new Date(params.year, params.month - 1, 1);
+  const query = new URLSearchParams({ starts_from: startOfMonth(month), starts_to: endOfMonth(month) });
   if (params.status) query.set('status', params.status);
   if (params.client) query.set('client', String(params.client));
+  return fetchAllAppointments(query);
+}
 
+/** Todos os atendimentos entre duas datas (YYYY-MM-DD, inclusive). */
+export function fetchAppointmentsBetween(from: string, to: string): Promise<Appointment[]> {
+  return fetchAllAppointments(new URLSearchParams({ starts_from: from, starts_to: to }));
+}
+
+/** Última sessão do cliente que valeu (ignora canceladas/recusadas): base para preencher a próxima. */
+export async function fetchLastAppointment(clientId: number): Promise<Appointment | undefined> {
+  const query = new URLSearchParams({ client: String(clientId), ordering: '-starts_at', per_page: '10' });
+  const res = await backApi<PaginatedEnvelope<Appointment>>(`/api/v1/appointments?${query}`);
+  const last = res.data.find((a) => a.status !== 'CANCELLED' && a.status !== 'DECLINED');
+  return last && parsePrice(last);
+}
+
+async function fetchAllAppointments(query: URLSearchParams): Promise<Appointment[]> {
+  query.set('per_page', '100');
   const all: Appointment[] = [];
   let page = 1;
   let totalPages = 1;

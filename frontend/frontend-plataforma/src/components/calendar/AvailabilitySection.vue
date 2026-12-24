@@ -44,15 +44,17 @@ const inputClass = 'h-10 rounded-md border border-border bg-surface px-3 text-bo
 </script>
 
 <template>
-  <section>
-    <h2 class="font-display text-h5 text-text">Disponibilidade</h2>
-    <p class="mt-1 text-body-sm text-text-muted">Horários livres pra atendimento. Bloqueie um horário sem excluí-lo se precisar se ausentar.</p>
+  <section aria-labelledby="availability-title" class="rounded-lg border border-border bg-surface">
+    <header class="border-b border-border px-4 py-4">
+      <h2 id="availability-title" class="font-display text-h5 text-text">Disponibilidade</h2>
+      <p class="text-caption text-text-muted">Horários livres pra atendimento. Bloqueie um horário sem excluí-lo se precisar se ausentar.</p>
+    </header>
 
-    <p v-if="error" role="alert" class="mt-4 rounded-md bg-error-bg px-4 py-3 text-body-sm text-error">
+    <p v-if="error" role="alert" class="m-4 rounded-md bg-error-bg px-4 py-3 text-body-sm text-error">
       {{ error }}
     </p>
 
-    <div v-else-if="showLoading" class="mt-4 space-y-2" aria-busy="true">
+    <div v-else-if="showLoading" class="space-y-2 p-4" aria-busy="true">
       <Skeleton v-for="n in 3" :key="n" variant="card" />
     </div>
 
@@ -63,12 +65,11 @@ const inputClass = 'h-10 rounded-md border border-border bg-surface px-3 text-bo
         :pending-id="removingId"
         :submit-slot="addSlot"
         :saving="saving"
-        class="mt-4"
         @remove="remove"
         @toggle-block="toggleBlock"
       />
 
-      <form class="mt-4 flex flex-wrap items-end gap-3 rounded-lg border border-border bg-surface p-4" novalidate @submit.prevent="submitForm">
+      <form class="flex flex-wrap items-end gap-3 border-t border-border p-4" novalidate @submit.prevent="submitForm">
         <div>
           <label for="slot-date" :class="labelClass">Data</label>
           <input id="slot-date" v-model="form.date" type="date" required :class="inputClass" />
@@ -84,7 +85,7 @@ const inputClass = 'h-10 rounded-md border border-border bg-surface px-3 text-bo
         <Button type="submit" size="md" :loading="saving">Adicionar horário</Button>
       </form>
 
-      <p v-if="formError" role="alert" class="mt-2 text-body-sm text-error">{{ formError }}</p>
+      <p v-if="formError" role="alert" class="px-4 pb-3 text-body-sm text-error">{{ formError }}</p>
     </template>
   </section>
 </template>

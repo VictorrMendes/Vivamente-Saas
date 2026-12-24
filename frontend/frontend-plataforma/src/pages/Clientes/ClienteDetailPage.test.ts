@@ -12,6 +12,7 @@ function buildRouter() {
     routes: [
       { path: '/clientes', name: 'clientes', component: { template: '<div>clientes</div>' } },
       { path: '/clientes/:id', name: 'cliente-detail', component: ClienteDetailPage, props: true },
+      { path: '/prontuarios/:id', component: ClienteDetailPage, props: true },
     ],
   });
 }
@@ -30,12 +31,12 @@ function stubFetch() {
   });
 }
 
-async function renderPage(role: 'ADMIN' | 'THERAPIST') {
+async function renderPage(role: 'ADMIN' | 'THERAPIST', path = '/clientes/1') {
   setActivePinia(createPinia());
   mockLogin(role);
   vi.stubGlobal('fetch', stubFetch());
   const router = buildRouter();
-  router.push('/clientes/1');
+  router.push(path);
   await router.isReady();
   const wrapper = mount(ClienteDetailPage, { global: { plugins: [router] }, props: { id: '1' } });
   await flushPromises();
@@ -49,6 +50,22 @@ describe('ClienteDetailPage — bloqueio visual do Prontuário pra ADMIN', () =>
     const wrapper = await renderPage('THERAPIST');
     expect(wrapper.find('#prontuario').exists()).toBe(true);
     expect(wrapper.text()).toContain('Prontuário');
+  });
+
+  it('aberta por Prontuários, volta para Prontuários e já mostra a aba', async () => {
+    const wrapper = await renderPage('THERAPIST', '/prontuarios/1');
+    expect(wrapper.find('a[href="/prontuarios"]').text()).toContain('Voltar para Prontuários');
+    expect(wrapper.find('#tab-prontuario').attributes('aria-selected')).toBe('true');
+  });
+
+  it('o prontuário só é buscado quando o terapeuta abre a aba', async () => {
+    const wrapper = await renderPage('THERAPIST');
+    const clinicalCalls = () => vi.mocked(fetch).mock.calls.filter(([url]) => String(url).includes('/clinical-records')).length;
+    expect(clinicalCalls()).toBe(0);
+
+    await wrapper.find('#tab-prontuario').trigger('click');
+    await flushPromises();
+    expect(clinicalCalls()).toBe(1);
   });
 
   it('ADMIN nunca vê a seção de Prontuário nem seu conteúdo clínico', async () => {
@@ -131,6 +148,7 @@ describe('ClienteDetailPage — layout da área do cliente', () => {
   it('prontuário aparece em blocos rotulados, com pontos de atenção destacados', async () => {
     const wrapper = await renderRich('THERAPIST');
     await wrapper.find('#tab-prontuario').trigger('click');
+    await flushPromises();
     const panel = wrapper.find('#prontuario');
     expect(panel.text()).toContain('Evolução da sessão');
     expect(panel.text()).toContain('Paciente mais calmo.');

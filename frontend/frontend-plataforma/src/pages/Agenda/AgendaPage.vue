@@ -3,25 +3,26 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { Calendar } from 'v-calendar';
 import 'v-calendar/style.css';
-import { CalendarDays } from '@lucide/vue';
 import { useAgendaCalendar } from '@/composables/useAgendaCalendar';
 import { useAppointmentDetail } from '@/composables/useAppointmentDetail';
 import { useAppointments } from '@/composables/useAppointments';
 import { useClientOptions } from '@/composables/useClientOptions';
 import { useConfirmationInvite } from '@/composables/useConfirmationInvite';
 import { usePackages } from '@/composables/usePackages';
+import { usePackagePlans } from '@/composables/usePackagePlans';
 import { useProfessionalOptions } from '@/composables/useProfessionalOptions';
 import { useServices } from '@/composables/useServices';
 import { useTheme } from '@/composables/useTheme';
 import { useToast } from '@/composables/useToast';
 import { useAuthStore } from '@/stores/auth';
+import { APPOINTMENT_LEGEND } from '@/constants/appointmentStatus';
+import { toDateOnly } from '@/lib/datetime';
 import type { Appointment, AppointmentAction, AppointmentStatus, NewAppointment } from '@/types/appointment';
 import AgendaFilters from '@/components/calendar/AgendaFilters.vue';
 import AppointmentItem from '@/components/calendar/AppointmentItem.vue';
 import AvailabilitySection from '@/components/calendar/AvailabilitySection.vue';
 import ConfirmationInviteBanner from '@/components/calendar/ConfirmationInviteBanner.vue';
 import AppointmentForm from '@/components/forms/AppointmentForm.vue';
-import ModuleBanner from '@/components/layout/ModuleBanner.vue';
 import Button from '@/components/ui/Button.vue';
 import ConfirmDialog from '@/components/ui/ConfirmDialog.vue';
 import Skeleton from '@/components/ui/Skeleton.vue';
@@ -36,7 +37,8 @@ const { isDark } = useTheme();
 const { appointments, showLoading, error, actionError, pendingActionId, saving, saveError, load, updateStatus, create, update } =
   useAppointments();
 const { services, load: loadServices } = useServices();
-const { packages, loadAll: loadPackages } = usePackages();
+const { packages, loadAll: loadPackages, assign: assignPlan, saving: assigning, saveError: assignError } = usePackages();
+const { plans, load: loadPlans } = usePackagePlans();
 const { clients, clientName, load: loadClients } = useClientOptions();
 const { professionals, load: loadProfessionals } = useProfessionalOptions();
 const { requestingId, invite, resendTarget, ask: askConfirmation, confirmResend } = useConfirmationInvite();
@@ -52,6 +54,18 @@ const filteredAppointments = computed(() =>
 );
 
 const calendar = useAgendaCalendar(filteredAppointments, reload);
+const legend = computed(() =>
+  APPOINTMENT_LEGEND.map((entry) => ({ ...entry, total: filteredAppointments.value.filter((a) => entry.statuses.includes(a.status)).length })),
+);
+const selectedDay = computed(() => {
+  const date = new Date(`${calendar.selectedDate.value}T00:00:00`);
+  return {
+    number: date.getDate(),
+    weekday: date.toLocaleDateString('pt-BR', { weekday: 'long' }),
+    month: date.toLocaleDateString('pt-BR', { month: 'long' }),
+    isToday: calendar.selectedDate.value === toDateOnly(new Date()),
+  };
+});
 
 // A Agenda recarrega sempre que o mês exibido ou o filtro de status/cliente muda.
 function reload() {
@@ -72,13 +86,22 @@ const presetPackage = route.query.package ? Number(route.query.package) : undefi
 const showNewForm = ref(Boolean(presetClient) || route.query.new === '1');
 const editingId = ref<number | null>(null);
 
-async function handleCreate(appt: NewAppointment) {
+async function handleCreate(appt: NewAppointment, planId?: number) {
+  if (planId) {
+    // Pacote escolhido direto do catálogo: atribui ao cliente e já usa na consulta.
+    const assigned = await assignPlan(appt.client, planId);
+    if (!assigned) return;
+    await loadPackages();
+    appt = { ...appt, package: assigned.id };
+  }
   if (!await create(appt)) return;
   toast.success(appt.recurrence ? `${appt.occurrences} consultas agendadas.` : 'Consulta agendada.');
   showNewForm.value = false;
   // A série nasce inteira no Back; a resposta traz só a 1ª consulta.
   if (appt.recurrence) reload();
 }
+
+watch(assignError, (message) => { if (message) toast.error(message); });
 
 async function handleUpdate(id: number, appt: NewAppointment) {
   // Depois do início do atendimento o Back só aceita observações e valor.
@@ -136,6 +159,8 @@ onMounted(() => {
   loadClients();
   loadServices();
   loadPackages();
+  // Só o terapeuta: o catálogo é dele, e o ADMIN veria o de todos os profissionais misturado.
+  if (auth.role === 'THERAPIST') loadPlans();
   if (auth.role === 'ADMIN') loadProfessionals();
   window.addEventListener('focus', refreshResponses);
 });
@@ -151,31 +176,26 @@ const formOptions = computed(() => ({
   services: services.value,
   packages: packages.value,
   professionals: professionals.value,
-  saving: saving.value,
+  saving: saving.value || assigning.value,
 }));
 </script>
 
 <template>
   <div>
     <ConfirmationInviteBanner v-if="invite" v-bind="invite" @close="invite = null" />
-    <ModuleBanner
-      :icon="CalendarDays"
-      title="Agenda"
-      subtitle="Calendário de atendimentos e horários de disponibilidade."
-    />
-
-    <div class="mt-4 flex flex-wrap items-end justify-between gap-3">
-      <AgendaFilters v-model:status="filterStatus" v-model:client="filterClient" v-model:service="filterService" :clients="clients" :services="services" />
-      <Button variant="primary" size="sm" @click="showNewForm = !showNewForm">
+    <header class="flex flex-wrap items-center justify-between gap-4">
+      <h1 class="font-display text-h3 text-text">Agenda</h1>
+      <Button variant="primary" @click="showNewForm = !showNewForm">
         {{ showNewForm ? 'Cancelar' : '+ Nova consulta' }}
       </Button>
-    </div>
+    </header>
 
     <div v-if="showNewForm" class="mt-4 rounded-lg border border-border bg-surface p-4">
       <AppointmentForm
         v-bind="formOptions"
         :preset-client="presetClient"
         :preset-package="presetPackage"
+        :plans="plans"
         @submit="handleCreate"
         @cancel="showNewForm = false"
       />
@@ -185,6 +205,16 @@ const formOptions = computed(() => ({
       {{ error }}
     </p>
 
+    <div class="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-border-strong pt-4">
+      <AgendaFilters v-model:status="filterStatus" v-model:client="filterClient" v-model:service="filterService" :clients="clients" :services="services" />
+      <ul class="flex flex-wrap gap-4" aria-label="Totais do mês">
+        <li v-for="entry in legend" :key="entry.label" class="flex items-center gap-2 text-caption text-text-muted">
+          <span class="h-2 w-2 rounded-pill" :class="entry.dot" aria-hidden="true" />
+          {{ entry.label }} <strong class="font-medium tabular-nums text-text">{{ entry.total }}</strong>
+        </li>
+      </ul>
+    </div>
+
     <!-- Skeleton só na primeira carga: numa atualização em segundo plano (30 s, foco, troca de mês)
          desmontar o calendário o devolve ao mês atual. Erro vira aviso acima, sem sumir com a agenda. -->
     <div v-if="showLoading && appointments.length === 0" class="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-[auto_1fr]" aria-busy="true">
@@ -192,36 +222,47 @@ const formOptions = computed(() => ({
       <Skeleton variant="card" />
     </div>
 
-    <div v-else class="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-[auto_1fr]">
-      <Calendar
-        :attributes="calendar.attributes.value"
-        :is-dark="isDark"
-        expanded
-        borderless
-        transparent
-        title-position="left"
-        @dayclick="calendar.onDayClick"
-        @update:pages="calendar.onPagesUpdate"
-      />
+    <section v-else aria-label="Consultas do mês" class="mt-4 grid grid-cols-1 divide-y divide-border rounded-lg border border-border bg-surface lg:grid-cols-[20rem_1fr] lg:divide-x lg:divide-y-0">
+      <div class="p-2">
+        <Calendar
+          class="agenda-calendar"
+          :attributes="calendar.attributes.value"
+          :is-dark="isDark"
+          expanded
+          borderless
+          transparent
+          title-position="left"
+          @dayclick="calendar.onDayClick"
+          @update:pages="calendar.onPagesUpdate"
+        />
+      </div>
 
-      <div class="rounded-lg border border-border bg-surface p-4">
-        <h2 class="mb-1 font-display text-h6 text-text">
-          {{ new Date(`${calendar.selectedDate.value}T00:00:00`).toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long' }) }}
+      <div class="min-w-0 p-4">
+        <h2 class="flex items-center gap-3">
+          <span
+            class="flex h-12 w-12 shrink-0 items-center justify-center rounded-pill font-display text-h4 tabular-nums"
+            :class="selectedDay.isToday ? 'bg-primary-700 text-text-inverse' : 'bg-surface-sunken text-text'"
+          >{{ selectedDay.number }}</span>
+          <span>
+            <span class="block font-display text-h5 text-text first-letter:uppercase">{{ selectedDay.weekday }}</span>
+            <span class="block text-caption text-text-muted">{{ selectedDay.month }}<template v-if="selectedDay.isToday"> · hoje</template></span>
+          </span>
         </h2>
 
-        <p v-if="calendar.selectedDayAppointments.value.length === 0" class="mt-3 text-body-sm text-text-muted">
+        <p v-if="calendar.selectedDayAppointments.value.length === 0" class="mt-4 text-body-sm text-text-muted">
           Nenhum agendamento neste dia.
         </p>
 
-        <ul v-else class="mt-3 divide-y divide-border">
-          <li v-for="appt in calendar.selectedDayAppointments.value" :key="appt.id" class="py-3">
-            <AppointmentForm
-              v-if="editingId === appt.id"
-              v-bind="formOptions"
-              :initial="appt"
-              @submit="(a) => handleUpdate(appt.id, a)"
-              @cancel="editingId = null"
-            />
+        <ul v-else class="mt-4 space-y-2">
+          <li v-for="appt in calendar.selectedDayAppointments.value" :key="appt.id">
+            <div v-if="editingId === appt.id" class="rounded-md border border-border-strong p-4">
+              <AppointmentForm
+                v-bind="formOptions"
+                :initial="appt"
+                @submit="(a) => handleUpdate(appt.id, a)"
+                @cancel="editingId = null"
+              />
+            </div>
             <AppointmentItem
               v-else
               :appointment="appt"
@@ -240,9 +281,9 @@ const formOptions = computed(() => ({
           </li>
         </ul>
       </div>
-    </div>
+    </section>
 
-    <AvailabilitySection class="mt-8" />
+    <AvailabilitySection class="mt-6" />
 
     <ConfirmDialog
       :open="cancelTargetId !== null"
@@ -270,3 +311,37 @@ const formOptions = computed(() => ({
     />
   </div>
 </template>
+
+<style>
+/* O v-calendar traz azul e fonte próprios: aqui ele usa o verde e as fontes do Cadência. */
+.agenda-calendar.vc-container,
+.agenda-calendar .vc-blue,
+.agenda-calendar.vc-blue {
+  --vc-font-family: var(--font-body);
+  --vc-accent-50: var(--color-primary-50);
+  --vc-accent-100: var(--color-primary-100);
+  --vc-accent-200: var(--color-primary-200);
+  --vc-accent-300: var(--color-primary-300);
+  --vc-accent-400: var(--color-primary-400);
+  --vc-accent-500: var(--color-primary-500);
+  --vc-accent-600: var(--color-primary-600);
+  --vc-accent-700: var(--color-primary-700);
+  --vc-accent-800: var(--color-primary-800);
+  --vc-accent-900: var(--color-primary-900);
+}
+/* O ponto de "tem consulta" fica abaixo do círculo do dia, sem se fundir com ele. */
+.agenda-calendar .vc-dots {
+  transform: translateY(4px);
+}
+.agenda-calendar .vc-day {
+  min-height: 38px;
+}
+.agenda-calendar .vc-weekday,
+.agenda-calendar .vc-arrow {
+  color: var(--color-text-muted);
+}
+.agenda-calendar .vc-title {
+  font-family: var(--font-display);
+  text-transform: capitalize;
+}
+</style>
