@@ -256,3 +256,24 @@ describe('LoginPage: captcha em acesso estranho', () => {
     expect(wrapper.find('[role="alert"]').text()).toContain('não é um robô');
   });
 });
+
+describe('LoginPage — sem atalho de contas de teste', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('não lista contas de teste, e a antiga conta de dev passa pelo login do Oauth', async () => {
+    setActivePinia(createPinia());
+    const fetchMock = vi.fn().mockResolvedValue(challenge());
+    vi.stubGlobal('fetch', fetchMock);
+    const wrapper = await renderPage();
+    await vi.dynamicImportSettled();
+
+    expect(wrapper.text()).not.toContain('Contas de teste');
+    await wrapper.find('#email').setValue('admin@vivamente.dev');
+    await wrapper.find('#password').setValue('admin123');
+    await wrapper.find('form').trigger('submit.prevent');
+    await flushPromises();
+
+    expect(String(fetchMock.mock.calls[0]![0])).toContain('/oauth/v1/login');
+    wrapper.unmount();
+  });
+});

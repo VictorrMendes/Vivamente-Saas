@@ -42,33 +42,6 @@ describe('router — restauração de sessão no boot (reload com cookie httpOnl
     expect(router.currentRoute.value.query.redirect).toBe('/agenda');
   });
 
-  it('reload de sessão do atalho de dev (sem cookie do Oauth) refaz o login de dev em vez de deslogar', async () => {
-    sessionStorage.setItem('vm-dev-backdoor-role', 'THERAPIST');
-    vi.stubGlobal('fetch', vi.fn((url: string) => Promise.resolve(
-      url.includes('/dev/fake-token')
-        ? new Response(JSON.stringify({ token: 'jwt-dev', uid: 'seed-therapist-1', email: 't@x.com', role: 'THERAPIST' }))
-        : new Response('{}', { status: 401 }),
-    )));
-    setActivePinia(createPinia());
-    const { router } = await import('./index');
-    const { useAuthStore } = await import('@/stores/auth');
-
-    await router.push('/agenda');
-
-    expect(router.currentRoute.value.name).toBe('agenda');
-    expect(useAuthStore().idToken).toBe('jwt-dev');
-    sessionStorage.clear();
-  });
-
-  it('logout apaga a marca de dev: o próximo reload não reloga sozinho', async () => {
-    sessionStorage.setItem('vm-dev-backdoor-role', 'ADMIN');
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('{}', { status: 200 })));
-    setActivePinia(createPinia());
-    const { useAuthStore } = await import('@/stores/auth');
-    await useAuthStore().logout();
-    expect(sessionStorage.getItem('vm-dev-backdoor-role')).toBeNull();
-  });
-
   it('duas navegações durante a restauração esperam a mesma restauração e terminam autenticadas (não no login)', async () => {
     let releaseRefresh: (r: Response) => void = () => {};
     const refreshCalls: string[] = [];

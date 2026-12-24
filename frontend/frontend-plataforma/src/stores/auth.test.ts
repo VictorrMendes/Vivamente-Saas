@@ -153,32 +153,3 @@ describe('authStore — envelope do Oauth', () => {
     expect(auth.isAuthenticated).toBe(false);
   });
 });
-
-describe('authStore — loginWithDevBackdoor (diferente de mockLogin: autentica de verdade)', () => {
-  beforeEach(() => setActivePinia(createPinia()));
-  afterEach(() => vi.unstubAllGlobals());
-
-  it('usa o token real devolvido pelo backdoor de dev do Back, não uma string inventada', async () => {
-    const fetchMock = vi.fn().mockResolvedValue(
-      new Response(JSON.stringify({ token: 'jwt-de-verdade', uid: 'seed-admin-1', email: 'admin@vivamenteterapias.example.com', role: 'ADMIN' })),
-    );
-    vi.stubGlobal('fetch', fetchMock);
-    const auth = useAuthStore();
-
-    await auth.loginWithDevBackdoor('ADMIN');
-
-    expect(auth.idToken).toBe('jwt-de-verdade');
-    expect(auth.isAuthenticated).toBe(true);
-    const [url, init] = fetchMock.mock.calls[0]!;
-    expect(String(url)).toContain('/api/v1/dev/fake-token');
-    expect(JSON.parse(init.body)).toEqual({ uid: 'seed-admin-1', email: 'admin@vivamenteterapias.example.com', role: 'ADMIN' });
-  });
-
-  it('falha do backdoor não deixa uma sessão fake pela metade', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('{}', { status: 403 })));
-    const auth = useAuthStore();
-
-    await expect(auth.loginWithDevBackdoor('ADMIN')).rejects.toThrow();
-    expect(auth.isAuthenticated).toBe(false);
-  });
-});

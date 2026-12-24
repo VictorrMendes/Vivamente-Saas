@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { LIMITS } from '@/lib/fieldLimits';
-import { onMounted, reactive, ref } from 'vue';
+import { reactive, ref } from 'vue';
 import { RouterLink, useRoute, useRouter } from 'vue-router';
 import { useAuthStore } from '@/stores/auth';
 import { ApiError } from '@/services/api/errors';
@@ -10,7 +10,6 @@ import LoginCodeModal from './LoginCodeModal.vue';
 import TurnstileWidget from '@/components/ui/TurnstileWidget.vue';
 import { useCaptcha } from '@/composables/useCaptcha';
 import { captchaSiteKeyOf } from '@/services/api/oauth';
-import type { UserRole } from '@/types/auth';
 import { inputClass, labelClass } from '@/constants/formClasses';
 
 const auth = useAuthStore();
@@ -30,24 +29,6 @@ const codeBusy = ref(false);
 const codeError = ref<string | null>(null);
 const codeNotice = ref<string | null>(null);
 
-// Import dinâmico atrás de `if (import.meta.env.DEV)` — o Vite elimina o
-// módulo inteiro (e as senhas de teste) do bundle de produção. Carregado uma
-// vez no mount (não no submit) pra não atrasar o login normal esperando essa
-// promise: se ainda não resolveu quando o usuário envia o form, o atalho
-// simplesmente não se aplica e cai direto no login de verdade.
-const devAccounts = ref<Record<string, { password: string; role: UserRole }> | null>(null);
-const devHint = ref<string[] | null>(null);
-onMounted(() => {
-  if (import.meta.env.DEV) {
-    import('@/dev/devAccounts').then(({ DEV_ACCOUNTS }) => {
-      devAccounts.value = DEV_ACCOUNTS;
-      devHint.value = Object.entries(DEV_ACCOUNTS).map(
-        ([email, { password, role }]) => `${email} / ${password} — ${role}`,
-      );
-    });
-  }
-});
-
 function goToRedirect() {
   return router.replace(safeLoginRedirect(route.query.redirect));
 }
@@ -61,15 +42,6 @@ async function handleSubmit() {
   error.value = null;
   loading.value = true;
   try {
-    const devAccount = devAccounts.value?.[form.email];
-    if (devAccount && devAccount.password === form.password) {
-      // loginWithDevBackdoor (não mockLogin) - autentica de verdade contra o
-      // Back real via backdoor de dev, pra funcionar com dados reais sem
-      // precisar do Firebase. mockLogin fica reservado pros testes.
-      await auth.loginWithDevBackdoor(devAccount.role);
-      await goToRedirect();
-      return;
-    }
     const challenge = await attempt((captcha) => auth.login(form.email, form.password, captcha));
     codeError.value = null;
     codeNotice.value = null;
@@ -198,11 +170,6 @@ function cancelCode() {
       </form>
 
       <RouterLink to="/esqueci-senha" class="mt-4 inline-block text-body-sm text-text-muted underline">Esqueci minha senha</RouterLink>
-
-      <div v-if="devHint" class="mt-6 rounded-md bg-surface-sunken p-3 text-caption text-text-muted">
-        <p class="mb-1 font-medium text-text">Contas de teste (dev, sem backend):</p>
-        <p v-for="line in devHint" :key="line">{{ line }}</p>
-      </div>
       </div>
     </div>
 

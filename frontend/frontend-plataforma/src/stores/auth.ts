@@ -10,7 +10,6 @@ import {
   type LoginChallengeDto,
   type OAuthSessionDto,
 } from '@/services/api/oauth';
-import { fetchDevSession, readDevRole, writeDevRole } from '@/dev/devAuth';
 
 const OAUTH_URL = import.meta.env.VITE_OAUTH_API_URL as string;
 
@@ -76,19 +75,14 @@ export const useAuthStore = defineStore('auth', {
       return promise;
     },
 
-    /** Boot/reload: refresh via cookie httpOnly; em dev, cai pro backdoor se foi ele que logou. */
+    /** Boot/reload: refresh via cookie httpOnly. */
     async restoreSession() {
-      const devRole = import.meta.env.DEV ? readDevRole() : null;
-      try {
-        await this.refresh();
-      } catch {
-        if (devRole) await this.loginWithDevBackdoor(devRole).catch(() => {});
-      }
+      // Sem sessão válida não é erro: o guard do router manda para o login.
+      await this.refresh().catch(() => {});
     },
 
     async logout() {
       const token = this.idToken;
-      if (import.meta.env.DEV) writeDevRole(null);
       this.clearSession();
       try {
         await fetch(`${OAUTH_URL}/oauth/v1/logout`, {
@@ -115,12 +109,6 @@ export const useAuthStore = defineStore('auth', {
       this.sessionVersion += 1;
       this.idToken = null;
       this.user = null;
-    },
-
-    /** Só em dev: login pelo backdoor do Back (ver dev/devAuth.ts); usado pela tela de login. */
-    async loginWithDevBackdoor(role: UserRole = 'ADMIN') {
-      if (!import.meta.env.DEV) return;
-      this.setSession(await fetchDevSession(role));
     },
   },
 });
