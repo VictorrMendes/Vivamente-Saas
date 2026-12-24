@@ -1,5 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { mapOAuthSession, mapOAuthRefresh, requestOAuthLogin, requestOAuthLoginVerify, requestOAuthRefresh } from './oauth';
+import {
+  captchaSiteKeyOf, mapOAuthSession, mapOAuthRefresh, requestOAuthLogin, requestOAuthLoginVerify,
+  requestOAuthRefresh, requestPasswordForgot,
+} from './oauth';
 
 const sessionDto = {
   idToken: 'test-token', expiresIn: 3600,
@@ -99,5 +102,34 @@ describe('requestOAuthLogin / requestOAuthRefresh — cookie httpOnly', () => {
     const [, init] = fetchMock.mock.calls[0]!;
     expect(init.credentials).toBe('include');
     expect(init.body).toBeUndefined();
+  });
+});
+
+describe('captcha em acesso estranho', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  const refusal = () => new Response(JSON.stringify({ captchaSiteKey: 'chave-publica' }), { status: 403 });
+  const calls = [
+    ['login', () => requestOAuthLogin({ email: 'a@x.com', senha: 's', captchaToken: 'resolvido' })],
+    ['esqueci a senha', () => requestPasswordForgot({ email: 'a@x.com', captchaToken: 'resolvido' })],
+  ] as const;
+
+  it.each(calls)('%s: envia o token e entende o pedido de captcha', async (_, call) => {
+    const fetchMock = vi.fn().mockResolvedValue(refusal());
+    vi.stubGlobal('fetch', fetchMock);
+
+    const error = await call().catch((err: unknown) => err);
+
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toHaveProperty('captchaToken', 'resolvido');
+    expect(captchaSiteKeyOf(error)).toBe('chave-publica');
+    expect(error).toHaveProperty('message', 'Confirme que você não é um robô e envie de novo.');
+  });
+
+  it('um 403 sem chave não é pedido de captcha', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('{}', { status: 403 })));
+
+    const error = await requestOAuthLogin({ email: 'a@x.com', senha: 's' }).catch((err: unknown) => err);
+
+    expect(captchaSiteKeyOf(error)).toBeNull();
   });
 });

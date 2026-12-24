@@ -7,6 +7,9 @@ import { ApiError } from '@/services/api/errors';
 import { safeLoginRedirect } from '@/router/redirect';
 import Button from '@/components/ui/Button.vue';
 import LoginCodeModal from './LoginCodeModal.vue';
+import TurnstileWidget from '@/components/ui/TurnstileWidget.vue';
+import { useCaptcha } from '@/composables/useCaptcha';
+import { captchaSiteKeyOf } from '@/services/api/oauth';
 import type { UserRole } from '@/types/auth';
 import { inputClass, labelClass } from '@/constants/formClasses';
 
@@ -17,6 +20,9 @@ const route = useRoute();
 const form = reactive({ email: '', password: '' });
 const loading = ref(false);
 const error = ref<string | null>(null);
+const {
+  siteKey: captchaSiteKey, token: captchaToken, round: captchaRound, pending: captchaPending, attempt,
+} = useCaptcha();
 
 // Segunda etapa: existe desafio = o modal do código está aberto.
 const challengeId = ref<string | null>(null);
@@ -51,7 +57,7 @@ function messageFor(err: unknown): string {
 }
 
 async function handleSubmit() {
-  if (loading.value) return;
+  if (loading.value || captchaPending.value) return;
   error.value = null;
   loading.value = true;
   try {
@@ -64,7 +70,7 @@ async function handleSubmit() {
       await goToRedirect();
       return;
     }
-    const challenge = await auth.login(form.email, form.password);
+    const challenge = await attempt((captcha) => auth.login(form.email, form.password, captcha));
     codeError.value = null;
     codeNotice.value = null;
     challengeId.value = challenge.challengeId;
@@ -100,9 +106,16 @@ function confirmCode(code: string) {
 
 function resendCode() {
   return runCodeStep(async () => {
-    const challenge = await auth.login(form.email, form.password);
-    challengeId.value = challenge.challengeId;
-    codeNotice.value = 'Enviamos um novo código.';
+    try {
+      const challenge = await attempt((captcha) => auth.login(form.email, form.password, captcha));
+      challengeId.value = challenge.challengeId;
+      codeNotice.value = 'Enviamos um novo código.';
+    } catch (err) {
+      if (!captchaSiteKeyOf(err)) throw err;
+      // O widget fica no formulário, fora do modal: fecha o modal e pede lá.
+      cancelCode();
+      error.value = messageFor(err);
+    }
   });
 }
 
@@ -172,7 +185,14 @@ function cancelCode() {
           {{ error }}
         </p>
 
-        <Button type="submit" :loading="loading" class="w-full">
+        <TurnstileWidget
+          v-if="captchaSiteKey"
+          :key="captchaRound"
+          :site-key="captchaSiteKey"
+          @token="captchaToken = $event"
+        />
+
+        <Button type="submit" :loading="loading" :disabled="captchaPending" class="w-full">
           {{ loading ? 'Entrando…' : 'Entrar' }}
         </Button>
       </form>

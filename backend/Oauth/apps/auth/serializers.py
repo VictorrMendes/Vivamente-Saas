@@ -10,6 +10,8 @@ class RegisterSerializer(serializers.Serializer):
 class LoginSerializer(serializers.Serializer):
     email = serializers.EmailField(max_length=254)
     password = serializers.CharField(max_length=128, write_only=True)
+    # Só exigido em acesso estranho (apps.auth.captcha). O Turnstile emite até 2048 caracteres.
+    captchaToken = serializers.CharField(max_length=2048, required=False, default="", write_only=True)
 
 
 class LoginChallengeSerializer(serializers.Serializer):
@@ -32,6 +34,7 @@ class EmailVerifySerializer(serializers.Serializer):
 
 class PasswordForgotSerializer(serializers.Serializer):
     email = serializers.EmailField(max_length=254)
+    captchaToken = serializers.CharField(max_length=2048, required=False, default="", write_only=True)
 
 
 class PasswordResetSerializer(serializers.Serializer):

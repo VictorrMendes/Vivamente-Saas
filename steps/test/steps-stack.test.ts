@@ -53,7 +53,7 @@ describe("StepsStack", () => {
   });
 
   it("segredos são só o cofre com marcador (o valor real nunca está no código) e a config é não secreta", () => {
-    for (const name of ["firebase", "resend"]) {
+    for (const name of ["firebase", "resend", "turnstile"]) {
       template.hasResourceProperties("AWS::SecretsManager::Secret", {
         Name: `vivamente/local/${name}`,
         GenerateSecretString: Match.objectLike({ SecretStringTemplate: "{}" }),
@@ -75,7 +75,7 @@ describe("StepsStack", () => {
     withoutSes.resourceCountIs("AWS::SQS::Queue", 4);
     withoutSes.resourceCountIs("AWS::SNS::Topic", 1);
     withoutSes.resourceCountIs("AWS::SSM::Parameter", 3);
-    withoutSes.resourceCountIs("AWS::SecretsManager::Secret", 2);
+    withoutSes.resourceCountIs("AWS::SecretsManager::Secret", 3);
   });
 
   it("recusa opção SES inválida para não desativar silenciosamente", () => {

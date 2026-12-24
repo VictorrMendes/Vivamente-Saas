@@ -89,15 +89,37 @@ function authErrorMessage(status: number, action: keyof typeof UNAUTHORIZED_MESS
   return 'Não foi possível autenticar. Tente novamente em instantes.';
 }
 
-export async function requestOAuthLogin(input: { email: string; senha: string }): Promise<LoginChallengeDto> {
+const CAPTCHA_MESSAGE = 'Confirme que você não é um robô e envie de novo.';
+
+/** Chave pública do widget quando o Oauth pede captcha; null nos demais erros. */
+export function captchaSiteKeyOf(error: unknown): string | null {
+  if (!(error instanceof ApiError) || error.status !== 403) return null;
+  return isRecord(error.body) && typeof error.body.captchaSiteKey === 'string' ? error.body.captchaSiteKey : null;
+}
+
+/** Erro de um pedido público que pode vir pedindo captcha. */
+async function refusal(res: Response, message: string): Promise<ApiError> {
+  const body = res.status === 403 ? await res.json().catch(() => undefined) : undefined;
+  const error = new ApiError(res.status, message, body);
+  if (captchaSiteKeyOf(error)) error.message = CAPTCHA_MESSAGE;
+  return error;
+}
+
+export async function requestOAuthLogin(
+  input: { email: string; senha: string; captchaToken?: string },
+): Promise<LoginChallengeDto> {
   const res = await fetch(`${import.meta.env.VITE_OAUTH_API_URL}/oauth/v1/login`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     // O serializer real do Oauth espera o campo "password", não "senha".
-    body: JSON.stringify({ email: input.email, password: input.senha }),
+    body: JSON.stringify({
+      email: input.email,
+      password: input.senha,
+      captchaToken: input.captchaToken || undefined,
+    }),
     cache: 'no-store',
   });
-  if (!res.ok) throw new ApiError(res.status, authErrorMessage(res.status, 'login'));
+  if (!res.ok) throw await refusal(res, authErrorMessage(res.status, 'login'));
   return mapLoginChallenge(await res.json().catch(() => undefined));
 }
 
@@ -142,14 +164,16 @@ export async function requestOAuthMe(idToken: string): Promise<AuthUser> {
 // Sempre "sucede" pro chamador (200) mesmo se o e-mail não existir — é o
 // próprio backend (PasswordForgotView) que decide isso, contra enumeração de
 // contas. Só um erro de rede/infra chega como ApiError aqui.
-export async function requestPasswordForgot(input: { email: string }): Promise<{ sent: boolean }> {
+export async function requestPasswordForgot(
+  input: { email: string; captchaToken?: string },
+): Promise<{ sent: boolean }> {
   const res = await fetch(`${import.meta.env.VITE_OAUTH_API_URL}/oauth/v1/password/forgot`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(input),
+    body: JSON.stringify({ email: input.email, captchaToken: input.captchaToken || undefined }),
     cache: 'no-store',
   });
-  if (!res.ok) throw new ApiError(res.status, 'Não foi possível processar o pedido agora. Tente novamente em instantes.');
+  if (!res.ok) throw await refusal(res, 'Não foi possível processar o pedido agora. Tente novamente em instantes.');
   const body = (await res.json().catch(() => undefined)) as { data?: { sent?: boolean } } | undefined;
   return { sent: body?.data?.sent === true };
 }

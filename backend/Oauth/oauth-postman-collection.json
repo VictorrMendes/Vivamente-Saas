@@ -67,7 +67,7 @@
             "url": "{{baseUrl}}/oauth/v1/login",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"admin@vivamenteterapias.com.br\",\n  \"password\": \"changeme\"\n}"
+              "raw": "{\n  \"email\": \"admin@vivamenteterapias.com.br\",\n  \"password\": \"changeme\",\n  \"captchaToken\": \"XXXX.DUMMY.TOKEN.XXXX\"\n}"
             }
           }
         },
@@ -156,7 +156,7 @@
             "method": "POST",
             "header": [{ "key": "Content-Type", "value": "application/json" }],
             "url": "{{baseUrl}}/oauth/v1/password/forgot",
-            "body": { "mode": "raw", "raw": "{\n  \"email\": \"ana@vivamenteterapias.com.br\"\n}" }
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"ana@vivamenteterapias.com.br\",\n  \"captchaToken\": \"XXXX.DUMMY.TOKEN.XXXX\"\n}" }
           }
         },
         {

@@ -32,12 +32,12 @@ export const useAuthStore = defineStore('auth', {
   },
   actions: {
     /** Primeira etapa: senha. Não abre sessão; devolve o desafio do código enviado por e-mail. */
-    async login(email: string, senha: string): Promise<LoginChallengeDto> {
+    async login(email: string, senha: string, captchaToken = ''): Promise<LoginChallengeDto> {
       if (!email.trim() || !senha) {
         throw new ApiError(400, 'Informe seu e-mail e sua senha.');
       }
       this.clearSession();
-      return requestOAuthLogin({ email: email.trim(), senha });
+      return requestOAuthLogin({ email: email.trim(), senha, captchaToken });
     },
 
     async verifyLoginCode(challengeId: string, code: string): Promise<void> {

@@ -7,7 +7,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.audit.services import record, record_if_external_service_fails
-from apps.auth import services
+from apps.auth import captcha, services
 from apps.auth.authentication import LogoutTokenAuthentication, RefreshCookieAuthentication
 from apps.auth.models import OauthUser
 from apps.auth.serializers import (
@@ -19,16 +19,12 @@ from apps.auth.serializers import (
     RefreshResponseSerializer,
     UserSerializer,
 )
-from apps.auth.throttles import IpRateThrottle, LoginCodeRateThrottle, RefreshRateThrottle
+from apps.auth.throttles import IpRateThrottle, LoginCodeRateThrottle, RefreshRateThrottle, client_ip
 from apps.sessions.models import OauthSession
 from core.responses import success_envelope
 from core.schema import LoggedOutSerializer, RevokedSerializer, envelope_of
 
 from .cookies import REFRESH_COOKIE_NAME, clear_refresh_cookie, set_refresh_cookie
-
-
-def _client_ip(request):
-    return request.META.get("REMOTE_ADDR")
 
 
 class LoginView(APIView):
@@ -46,7 +42,8 @@ class LoginView(APIView):
         serializer.is_valid(raise_exception=True)
         email = serializer.validated_data["email"]
         password = serializer.validated_data["password"]
-        ip = _client_ip(request)
+        ip = client_ip(request)
+        captcha.ensure_human(email, ip, serializer.validated_data["captchaToken"])
 
         try:
             tokens = services.login_with_password(email, password)
@@ -84,7 +81,7 @@ class LoginVerifyView(APIView):
     def post(self, request: Request) -> Response:
         serializer = LoginVerifySerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        ip = _client_ip(request)
+        ip = client_ip(request)
 
         user = services.verify_login_challenge(
             serializer.validated_data["challengeId"], serializer.validated_data["code"], ip_address=ip
@@ -133,7 +130,7 @@ class LogoutView(APIView):
             with record_if_external_service_fails(request.user, "logout_all_devices_failed"):
                 services.revoke_refresh_tokens(request.user.firebase_uid)
 
-        record("logout", user=request.user, ip_address=_client_ip(request))
+        record("logout", user=request.user, ip_address=client_ip(request))
         return Response(success_envelope({"loggedOut": True}))
 
 

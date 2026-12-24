@@ -11,7 +11,7 @@ Uma stack por ambiente (`Steps-<stage>`), com o `stage` no nome de todos os recu
 | S3 | `vivamente-<stage>-media` | Fotos de perfil e futuros anexos. Privado, criptografado, só HTTPS, CORS só das origens configuradas. |
 | SQS | `identity-sync` e `appointment-reminders`, cada uma com fila de mensagens mortas (`-dlq`, 5 tentativas) | Sincronização Oauth → Back e lembretes de consulta. |
 | SNS | `vivamente-<stage>-events` | Eventos do domínio; entrega na fila de lembretes. |
-| Secrets Manager | `vivamente/<stage>/firebase`, `vivamente/<stage>/resend` | Cofres dos segredos. O valor real é colocado à mão (abaixo). |
+| Secrets Manager | `vivamente/<stage>/firebase`, `vivamente/<stage>/resend`, `vivamente/<stage>/turnstile` | Cofres dos segredos. O valor real é colocado à mão (abaixo). |
 | SSM | `/vivamente/<stage>/num-proxies`, `refresh-cookie-max-age`, `platform-public-url` | Configuração não secreta do Back e do Oauth. |
 | SES (opcional) | Identidade do remetente | E-mail transacional; exige `STEPS_ENABLE_SES=true` e suporte a SESv2 no destino. |
 
@@ -110,6 +110,7 @@ O deploy cria os cofres com um marcador. Coloque o valor real por fora do reposi
 ```
 awslocal secretsmanager put-secret-value --secret-id vivamente/local/firebase --secret-string file://firebase-service-account.json
 awslocal secretsmanager put-secret-value --secret-id vivamente/local/resend --secret-string '{"api_key":"..."}'
+awslocal secretsmanager put-secret-value --secret-id vivamente/local/turnstile --secret-string '{"site_key":"...","secret_key":"..."}'
 ```
 
 Um novo `deploy` **não** sobrescreve o valor colocado.

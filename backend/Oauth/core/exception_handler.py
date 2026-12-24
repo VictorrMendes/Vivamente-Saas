@@ -4,7 +4,7 @@ from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import exception_handler as drf_exception_handler
 
-from core.exceptions import ExternalServiceError
+from core.exceptions import CaptchaRequired, ExternalServiceError
 from core.responses import error_envelope
 
 logger = logging.getLogger(__name__)
@@ -38,6 +38,8 @@ def oauth_exception_handler(exc, context):
             status_code=response.status_code,
             detail=str(detail),
         )
+        if isinstance(exc, CaptchaRequired):
+            response.data["captchaSiteKey"] = exc.site_key
 
         return response
 

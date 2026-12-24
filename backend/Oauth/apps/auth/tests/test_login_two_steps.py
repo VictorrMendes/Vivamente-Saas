@@ -36,6 +36,7 @@ class TwoStepLoginTests(TestCase):
         self.post = self._patch("requests.post", side_effect=_google)
         self.mint = self._patch("firebase_admin.auth.create_custom_token", return_value=b"custom-token")
         self._patch("apps.auth.services.get_firebase_app")
+        self._patch("apps.auth.captcha.captcha_required", return_value=False)  # ver test_captcha.py
 
     def _patch(self, target, **kwargs):
         patcher = patch(target, **kwargs)

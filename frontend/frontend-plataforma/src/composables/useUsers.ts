@@ -1,6 +1,6 @@
 import { ref } from 'vue';
 import { oauthApi, ApiError } from '@/services/api/client';
-import { requestPasswordForgot } from '@/services/api/oauth';
+import { requestAccessEmail } from '@/services/api/accessEmail';
 import type { ApiEnvelope, PaginatedEnvelope } from '@/types/api';
 import type { ManagedUser, UserRole } from '@/types/auth';
 import { useAction, useLoadState } from './useRequestState';
@@ -47,7 +47,7 @@ export function useUsers() {
 
   async function sendAccessEmail(email: string): Promise<boolean> {
     try {
-      return (await requestPasswordForgot({ email })).sent;
+      return await requestAccessEmail(email);
     } catch {
       return false;
     }

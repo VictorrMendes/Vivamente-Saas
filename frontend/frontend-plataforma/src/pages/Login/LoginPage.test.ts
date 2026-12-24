@@ -4,6 +4,7 @@ import { createPinia, setActivePinia } from 'pinia';
 import { createMemoryHistory, createRouter } from 'vue-router';
 import LoginPage from './LoginPage.vue';
 import { useAuthStore } from '@/stores/auth';
+import { fakeTurnstile } from '@/test/fakeTurnstile';
 
 function buildRouter() {
   return createRouter({
@@ -185,5 +186,73 @@ describe('LoginPage', () => {
     await flushPromises();
 
     expect(wrapper.text()).toContain('Não foi possível entrar. Tente novamente.');
+  });
+});
+
+describe('LoginPage: captcha em acesso estranho', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia());
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const demandCaptcha = () => new Response(JSON.stringify({ captchaSiteKey: 'chave-publica' }), { status: 403 });
+  const sent = (fetchMock: ReturnType<typeof vi.fn>, call: number) => JSON.parse(fetchMock.mock.calls[call][1].body);
+  const submit = (wrapper: Awaited<ReturnType<typeof renderPage>>) => wrapper.find('button[type=submit]');
+
+  it('só mostra o captcha quando o servidor pede, e envia o token resolvido', async () => {
+    const turnstile = fakeTurnstile();
+    const fetchMock = vi.fn().mockResolvedValueOnce(demandCaptcha()).mockResolvedValueOnce(challenge());
+    vi.stubGlobal('fetch', fetchMock);
+    const wrapper = await renderPage();
+    expect(turnstile.render).not.toHaveBeenCalled();
+
+    await submitPassword(wrapper);
+
+    expect(turnstile.options!.sitekey).toBe('chave-publica');
+    expect(wrapper.find('[role="alert"]').text()).toContain('não é um robô');
+    expect(submit(wrapper).attributes('disabled')).toBeDefined();
+
+    turnstile.solve('resolvido');
+    await flushPromises();
+    expect(submit(wrapper).attributes('disabled')).toBeUndefined();
+    await submitPassword(wrapper);
+
+    expect(sent(fetchMock, 1).captchaToken).toBe('resolvido');
+    expect(modal().exists()).toBe(true);
+    expect(turnstile.remove).toHaveBeenCalled();
+  });
+
+  it('desenha um widget novo quando a senha erra, porque o token vale uma vez', async () => {
+    const turnstile = fakeTurnstile();
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(demandCaptcha())
+      .mockResolvedValueOnce(new Response('{}', { status: 401 }));
+    vi.stubGlobal('fetch', fetchMock);
+    const wrapper = await renderPage();
+    await submitPassword(wrapper);
+    turnstile.solve('resolvido');
+    await flushPromises();
+
+    await submitPassword(wrapper);
+
+    expect(turnstile.render).toHaveBeenCalledTimes(2);
+    expect(submit(wrapper).attributes('disabled')).toBeDefined();
+  });
+
+  it('volta ao formulário com o captcha quando o reenvio do código o exige', async () => {
+    const turnstile = fakeTurnstile();
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(challenge()).mockResolvedValueOnce(demandCaptcha()));
+    const wrapper = await renderPage();
+    await submitPassword(wrapper);
+
+    await modalButton('Reenviar código').trigger('click');
+    await flushPromises();
+
+    expect(modal().exists()).toBe(false);
+    expect(turnstile.render).toHaveBeenCalled();
+    expect(wrapper.find('[role="alert"]').text()).toContain('não é um robô');
   });
 });

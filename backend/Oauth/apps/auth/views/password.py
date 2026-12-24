@@ -6,10 +6,11 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.audit.services import record, record_if_external_service_fails
-from apps.auth import emails, services
+from apps.auth import captcha, emails, services
 from apps.auth.models import OauthUser
+from apps.auth.permissions import IsAdmin
 from apps.auth.serializers import PasswordForgotSerializer, PasswordResetSerializer
-from apps.auth.throttles import IpRateThrottle
+from apps.auth.throttles import IpRateThrottle, client_ip
 from core.responses import success_envelope
 from core.schema import ResetSerializer, SentSerializer, envelope_of
 
@@ -26,6 +27,9 @@ class PasswordForgotView(APIView):
         serializer = PasswordForgotSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         email = serializer.validated_data["email"]
+        # ADMIN logado envia o link de acesso a outra pessoa (telas Usuários e Institucional).
+        if not IsAdmin().has_permission(request, self):
+            captcha.ensure_human(email, client_ip(request), serializer.validated_data["captchaToken"])
 
         # Responde igual exista a conta ou não (não revela quais e-mails estão cadastrados).
         user = OauthUser.objects.filter(email=email).first()

@@ -33,6 +33,20 @@ anterior. Limites: 5 códigos por conta a cada 10 minutos e 10 tentativas por mi
 serviço do Firebase precisa poder assinar custom tokens (chave em `FIREBASE_CREDENTIALS_PATH`), e sem
 o Resend ninguém entra.
 
+### Captcha em acesso estranho
+
+`POST /oauth/v1/login` e `POST /oauth/v1/password/forgot` pedem o Cloudflare Turnstile só quando o acesso é
+estranho: a conta nunca entrou deste IP, ou houve 3 falhas (senha ou código) em 15 minutos no e-mail ou no IP.
+Sem um token aceito a resposta é `403` com `captchaSiteKey`; o cliente mostra o widget e repete o pedido com
+`captchaToken`. Reenviar o código dentro dos 10 minutos de validade não pede outro. O `forgot` de um `ADMIN`
+autenticado não recebe captcha (envio do link de acesso pelas telas Usuários e Institucional).
+
+`TURNSTILE_SITE_KEY` e `TURNSTILE_SECRET_KEY`: em desenvolvimento, vazias usam as chaves de teste da
+Cloudflare; em produção são obrigatórias. Com a Cloudflare fora do ar, o acesso estranho recebe `502`. O IP
+vem de `NUM_PROXIES`: atrás de um load balancer, configure `1`, senão todos parecem o mesmo cliente.
+
+### Sessão
+
 O Oauth e o Back recusam com `401` qualquer ID token sem `vm_2fa: true`, inclusive os emitidos antes desta
 regra: quem estava logado entra de novo uma vez.
 

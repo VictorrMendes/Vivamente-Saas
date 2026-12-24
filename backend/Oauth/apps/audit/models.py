@@ -30,7 +30,10 @@ class OauthAuditLog(models.Model):
 
     class Meta:
         db_table = "oauth_audit_log"
-        indexes = [models.Index(fields=["user", "-created_at"])]
+        indexes = [
+            models.Index(fields=["user", "-created_at"]),
+            models.Index(fields=["event", "-created_at"]),  # falhas recentes, a cada login
+        ]
 
     def __str__(self):
         return f"{self.event} @ {self.created_at}"

@@ -13,6 +13,9 @@ class SessionLimitTests(TestCase):
     def setUp(self):
         cache.clear()
         self.addCleanup(cache.clear)
+        captcha_off = patch("apps.auth.captcha.captcha_required", return_value=False)
+        captcha_off.start()
+        self.addCleanup(captcha_off.stop)
         self.client = APIClient()
         self.user = OauthUser.objects.create(firebase_uid="limits", email="limits@example.com", role="THERAPIST")
         self.tokens = {"idToken": "test-id", "refreshToken": "test-refresh", "firebase_uid": "limits", "expiresIn": 3600}

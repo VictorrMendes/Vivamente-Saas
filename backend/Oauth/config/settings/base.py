@@ -71,6 +71,8 @@ REFRESH_COOKIE_MAX_AGE = int(os.environ.get("REFRESH_COOKIE_MAX_AGE", str(14 * 2
 FIREBASE_WEB_API_KEY = os.environ.get("FIREBASE_WEB_API_KEY", "")
 
 RESEND_API_KEY = os.environ.get("RESEND_API_KEY", "")
+TURNSTILE_SITE_KEY = os.environ.get("TURNSTILE_SITE_KEY", "")
+TURNSTILE_SECRET_KEY = os.environ.get("TURNSTILE_SECRET_KEY", "")
 RESEND_FROM_EMAIL = os.environ.get(
     "RESEND_FROM_EMAIL", "nao-responda@vivamenteterapias.com.br"
 )

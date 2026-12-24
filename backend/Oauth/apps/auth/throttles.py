@@ -1,4 +1,10 @@
-from rest_framework.throttling import SimpleRateThrottle
+from rest_framework.request import Request
+from rest_framework.throttling import BaseThrottle, SimpleRateThrottle
+
+
+def client_ip(request: Request) -> str | None:
+    """IP do cliente; só confia em X-Forwarded-For para os NUM_PROXIES configurados."""
+    return BaseThrottle().get_ident(request)
 
 
 class RefreshRateThrottle(SimpleRateThrottle):

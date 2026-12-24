@@ -73,6 +73,9 @@ class RegisterViewTests(TestCase):
 
 class LoginViewTests(TestCase):
     def setUp(self):
+        captcha_off = patch("apps.auth.captcha.captcha_required", return_value=False)
+        captcha_off.start()
+        self.addCleanup(captcha_off.stop)
         self.client = APIClient()
         self.user = OauthUser.objects.create(
             firebase_uid="uid_123", email="ana@x.com", role="THERAPIST"
@@ -430,6 +433,9 @@ class EmailResendViewTests(TestCase):
 
 class PasswordForgotViewTests(TestCase):
     def setUp(self):
+        captcha_off = patch("apps.auth.captcha.captcha_required", return_value=False)
+        captcha_off.start()
+        self.addCleanup(captcha_off.stop)
         self.client = APIClient()
         cache.clear()
         self.user = OauthUser.objects.create(

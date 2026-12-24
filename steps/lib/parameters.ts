@@ -8,11 +8,11 @@ export interface ParametersProps {
   parameters: Settings["parameters"];
 }
 
-// Segredos que hoje ficam em .env (Firebase, Resend). O CDK só cria o cofre; o VALOR real é
+// Segredos que hoje ficam em .env (Firebase, Resend, Turnstile). O CDK só cria o cofre; o VALOR real é
 // colocado depois, à mão, e nunca entra no repositório:
 //   awslocal secretsmanager put-secret-value --secret-id vivamente/local/firebase --secret-string file://firebase.json
 // generateSecretString só age na criação: um novo `deploy` não sobrescreve o valor já colocado.
-const SECRETS = ["firebase", "resend"] as const;
+const SECRETS = ["firebase", "resend", "turnstile"] as const;
 
 /** Segredos (Secrets Manager) e configuração não secreta (SSM Parameter Store). */
 export class Parameters extends Construct {

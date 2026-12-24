@@ -1,7 +1,7 @@
 import { ref } from 'vue';
 import { backApi, oauthApi } from '@/services/api/client';
 import { ApiError } from '@/services/api/errors';
-import { requestPasswordForgot } from '@/services/api/oauth';
+import { requestAccessEmail } from '@/services/api/accessEmail';
 import type { ApiEnvelope, PaginatedEnvelope } from '@/types/api';
 import type { UserLookupResult } from './useUserLookup';
 import type {
@@ -155,8 +155,7 @@ export function useInstitutionalRequests() {
     emailSentIds.value.delete(id);
     emailErrors.value.delete(id);
     try {
-      const result = await requestPasswordForgot({ email });
-      if (!result.sent) throw new Error('Envio não confirmado');
+      if (!(await requestAccessEmail(email))) throw new Error('Envio não confirmado');
       emailSentIds.value.add(id);
       return true;
     } catch {
