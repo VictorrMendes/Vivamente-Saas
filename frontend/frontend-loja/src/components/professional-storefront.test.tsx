@@ -15,6 +15,7 @@ const professional: PublicProfessional = {
 describe("vitrine do terapeuta", () => {
   it("mantém dados públicos e contato direcionado ao profissional", () => {
     const html = renderToStaticMarkup(<ProfessionalStorefront professional={professional} />);
+    expect(html).toMatch(/<h1[^>]*>Ana Teste<\/h1>/);
     expect(html).toContain('href="/ana-teste/agendar"');
     expect(html).toContain("Atendimento de teste");
     expect(html).toContain("Especialidade de teste");
