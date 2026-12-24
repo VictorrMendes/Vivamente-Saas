@@ -1,14 +1,22 @@
 import functools
+import secrets
+import uuid
+from datetime import timedelta
 
 import requests
 from django.conf import settings
 from django.db import transaction
+from django.db.models import F
+from django.utils import timezone
+from django.utils.crypto import constant_time_compare, salted_hmac
 from firebase_admin import auth as firebase_auth
 from firebase_admin.auth import CertificateFetchError, EmailAlreadyExistsError
-from rest_framework.exceptions import PermissionDenied
+from rest_framework.exceptions import AuthenticationFailed, PermissionDenied, Throttled
 
-from apps.auth import back_sync
-from apps.auth.models import IdentitySyncOutbox, OauthUser
+from apps.audit.models import OauthAuditLog
+from apps.audit.services import record, record_if_external_service_fails
+from apps.auth import back_sync, emails
+from apps.auth.models import IdentitySyncOutbox, LoginChallenge, OauthUser
 from core.exceptions import ExternalServiceError
 from core.firebase import get_firebase_app
 
@@ -22,6 +30,10 @@ ACCOUNTS_RESET_PASSWORD_URL = (
 )
 FIREBASE_CLOCK_SKEW_SECONDS = 5
 FIREBASE_UNAVAILABLE = "Falha de comunicacao com o Firebase."
+LOGIN_CODE_TTL = timedelta(minutes=10)
+LOGIN_CODE_MAX_ATTEMPTS = 5
+LOGIN_CODE_MAX_SENT = 5  # por conta, dentro de LOGIN_CODE_TTL
+INVALID_LOGIN_CODE = "Código inválido ou expirado."
 
 
 class FirebaseAuthError(ExternalServiceError):
@@ -177,3 +189,52 @@ def ensure_admin_remains(actor: OauthUser, target: OauthUser) -> None:
     admins = OauthUser.objects.select_for_update().filter(role="ADMIN", active=True).order_by("pk")
     if actor.pk not in [admin.pk for admin in admins]:
         raise PermissionDenied("Sua conta não é mais a de um administrador ativo.")
+
+
+def _hash_login_code(token: uuid.UUID, code: str) -> str:
+    return salted_hmac("login-code", f"{token}:{code}", algorithm="sha256").hexdigest()
+
+
+def start_login_challenge(user: OauthUser, ip_address: str | None = None) -> LoginChallenge:
+    """Gera um código novo, invalida o anterior e o envia ao e-mail da conta."""
+    sent = OauthAuditLog.objects.filter(
+        user=user, event="login_code_sent", created_at__gt=timezone.now() - LOGIN_CODE_TTL
+    )
+    if sent.count() >= LOGIN_CODE_MAX_SENT:
+        raise Throttled(detail="Muitos códigos pedidos. Aguarde alguns minutos.")
+
+    code = f"{secrets.randbelow(1_000_000):06d}"
+    token = uuid.uuid4()
+    challenge, _ = LoginChallenge.objects.update_or_create(
+        user=user,
+        defaults={
+            "token": token,
+            "code_hash": _hash_login_code(token, code),
+            "attempts": 0,
+            "expires_at": timezone.now() + LOGIN_CODE_TTL,
+        },
+    )
+    with record_if_external_service_fails(user, "login_code_send_failed"):
+        emails.send_login_code(user.email, code)
+    record("login_code_sent", user=user, ip_address=ip_address)
+    return challenge
+
+
+def verify_login_challenge(token: uuid.UUID, code: str, ip_address: str | None = None) -> OauthUser:
+    """Consome o desafio e devolve a conta. A tentativa é contada antes de comparar, no próprio
+    UPDATE, para pedidos simultâneos não passarem do limite."""
+    counted = LoginChallenge.objects.filter(
+        token=token, expires_at__gt=timezone.now(), attempts__lt=LOGIN_CODE_MAX_ATTEMPTS
+    ).update(attempts=F("attempts") + 1)
+    challenge = LoginChallenge.objects.select_related("user").filter(token=token).first() if counted else None
+    if challenge is None:
+        raise AuthenticationFailed(INVALID_LOGIN_CODE)
+    if not constant_time_compare(challenge.code_hash, _hash_login_code(token, code)):
+        record("login_code_failed", user=challenge.user, ip_address=ip_address)
+        raise AuthenticationFailed(INVALID_LOGIN_CODE)
+    # Apagar é o consumo: de dois pedidos iguais ao mesmo tempo, só um apaga.
+    if not LoginChallenge.objects.filter(pk=challenge.pk, token=token).delete()[0]:
+        raise AuthenticationFailed(INVALID_LOGIN_CODE)
+    if not challenge.user.active:
+        raise AuthenticationFailed("Conta desativada.")
+    return challenge.user
