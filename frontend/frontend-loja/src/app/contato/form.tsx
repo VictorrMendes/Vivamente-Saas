@@ -3,9 +3,12 @@
 import { useActionState, useState, type ChangeEvent } from "react";
 import { useFormStatus } from "react-dom";
 import Link from "next/link";
-import { ArrowRight, Check, FlaskConical } from "lucide-react";
+import { ArrowRight, FlaskConical } from "lucide-react";
 import { submitCompanyContact, type ContactActionState } from "./actions";
 import { FieldCount } from "@/components/field-count";
+import { Armchair } from "@/components/armchair";
+import { DeskLetter, Envelope, SentLetter } from "@/components/letter";
+import styles from "@/components/letter.module.css";
 import { LIMITS } from "@/lib/field-limits";
 
 const initialActionState: ContactActionState = { fieldErrors: {}, formError: null, success: false };
@@ -21,7 +24,7 @@ const EMPTY_VALUES: Values = { name: "", email: "", phone: "", specialty: "", me
 function SubmitButton({ label }: { label: string }) {
   const { pending } = useFormStatus();
   return (
-    <button type="submit" className="landing-button" disabled={pending} aria-busy={pending}>
+    <button type="submit" className={`landing-button ${styles.send}`} disabled={pending} aria-busy={pending}>
       {pending ? "Enviando..." : label} <ArrowRight size={18} aria-hidden />
     </button>
   );
@@ -38,18 +41,11 @@ export function CompanyContactForm({ audience, isMock }: { audience: "atendiment
     setValues((prev) => ({ ...prev, [name]: value }));
   }
 
-  return (
-    <div className="company-contact-panel">
-      {isMock && (
-        <div className="demo-notice">
-          <FlaskConical size={18} aria-hidden />
-          <p><strong>Ambiente de demonstração</strong><span>O Back real não está configurado nesta instância — nada é enviado de verdade.</span></p>
-        </div>
-      )}
-      {state.success ? (
-        <div className="contact-success" role="status">
-          <span className="section-symbol"><Check size={27} aria-hidden /></span>
-          <h2 className="section-title">Mensagem<br /><em>enviada.</em></h2>
+  if (state.success) {
+    return (
+      <SentLetter>
+        <div role="status">
+          <h1>Mensagem enviada</h1>
           <p>
             {isMock
               ? "Isso foi simulado — ambiente de demonstração, nada foi enviado de verdade."
@@ -57,85 +53,113 @@ export function CompanyContactForm({ audience, isMock }: { audience: "atendiment
                 ? "Recebemos sua manifestação de interesse. A equipe VivaMente vai entrar em contato."
                 : "Recebemos seu pedido de indicação. A equipe VivaMente vai entrar em contato para ajudar você a encontrar um caminho."}
           </p>
-          <Link href="/" className="landing-text-link">Voltar para a página inicial</Link>
         </div>
-      ) : (
-        <form action={formAction} noValidate className="company-contact-form">
-          <h2>{isTherapist ? "Quero fazer parte" : "Quero uma indicação"}</h2>
+        <Link href="/" className="landing-button">Voltar para a página inicial</Link>
+      </SentLetter>
+    );
+  }
 
-          {state.formError && (
-            <div role="alert" className="rounded-lg border border-error bg-error-bg px-4 py-3 text-body-sm text-error">
-              {state.formError}
+  const fieldProps = (field: keyof Values, ...hints: string[]) => ({
+    id: `company-${field}`,
+    name: field,
+    value: values[field],
+    onChange: handleChange,
+    "aria-invalid": Boolean(state.fieldErrors[field]),
+    "aria-describedby": [...hints, ...(state.fieldErrors[field] ? [`company-${field}-error`] : [])].join(" ") || undefined,
+  });
+  const fieldError = (field: keyof Values) =>
+    state.fieldErrors[field] && <p id={`company-${field}-error`} className={styles.error}>{state.fieldErrors[field]}</p>;
+
+  return (
+    <DeskLetter
+      side={
+        <>
+          <Envelope stamp={<Armchair />} name="Equipe VivaMente" line={isTherapist ? "Quero participar da rede" : "Quero uma indicação"} />
+          <Link href="/" className="landing-text-link">Voltar para a VivaMente</Link>
+          <aside className="nota">
+            <div>
+              {isTherapist ? (
+                <>
+                  <h2>Como é participar</h2>
+                  <p>Você ganha uma página própria para apresentar sua trajetória e seus serviços, e recebe por ela os pedidos de contato.</p>
+                  <Link href="/sobre">Conhecer a VivaMente</Link>
+                </>
+              ) : (
+                <>
+                  <h2>Prefere escolher por conta própria?</h2>
+                  <p>Você pode ler os perfis e escrever direto para o terapeuta que quiser.</p>
+                  <Link href="/terapeutas">Ver terapeutas</Link>
+                </>
+              )}
             </div>
-          )}
-
-          <div className="contact-field">
-            <label htmlFor="company-name">Seu nome</label>
-            <input
-              id="company-name" name="name" autoComplete="name" maxLength={LIMITS.name} required
-              value={values.name} onChange={handleChange}
-              aria-invalid={Boolean(state.fieldErrors.name)}
-              aria-describedby={state.fieldErrors.name ? "company-name-error" : undefined}
-            />
-            {state.fieldErrors.name && <p id="company-name-error" className="text-body-sm text-error">{state.fieldErrors.name}</p>}
-          </div>
-
-          <div className="contact-field">
-            <label htmlFor="company-email">E-mail</label>
-            <input
-              id="company-email" name="email" type="email" autoComplete="email" maxLength={LIMITS.email} required
-              value={values.email} onChange={handleChange}
-              aria-invalid={Boolean(state.fieldErrors.email)}
-              aria-describedby={state.fieldErrors.email ? "company-email-error" : undefined}
-            />
-            {state.fieldErrors.email && <p id="company-email-error" className="text-body-sm text-error">{state.fieldErrors.email}</p>}
-          </div>
-
-          <div className="contact-field">
-            <label htmlFor="company-phone">Telefone <span>(opcional)</span></label>
-            <input
-              id="company-phone" name="phone" type="tel" autoComplete="tel" maxLength={LIMITS.phone}
-              value={values.phone} onChange={handleChange}
-              aria-invalid={Boolean(state.fieldErrors.phone)}
-              aria-describedby={state.fieldErrors.phone ? "company-phone-error" : undefined}
-            />
-            {state.fieldErrors.phone && <p id="company-phone-error" className="text-body-sm text-error">{state.fieldErrors.phone}</p>}
-          </div>
-
-          {isTherapist && (
-            <div className="contact-field">
-              <label htmlFor="company-specialty">Sua área de atuação <span>(opcional)</span></label>
-              <input
-                id="company-specialty" name="specialty" maxLength={LIMITS.specialty}
-                value={values.specialty} onChange={handleChange}
-                aria-invalid={Boolean(state.fieldErrors.specialty)}
-                aria-describedby={state.fieldErrors.specialty ? "company-specialty-error" : undefined}
-              />
-              {state.fieldErrors.specialty && <p id="company-specialty-error" className="text-body-sm text-error">{state.fieldErrors.specialty}</p>}
-            </div>
-          )}
-
-          <div className="contact-field">
-            <label htmlFor="company-message">{isTherapist ? "Conte um pouco sobre seu trabalho" : "O que você está buscando?"}</label>
-            <textarea
-              id="company-message" name="message" rows={4} maxLength={LIMITS.message} required
-              value={values.message} onChange={handleChange}
-              aria-invalid={Boolean(state.fieldErrors.message)}
-              aria-describedby={state.fieldErrors.message ? "company-message-error" : undefined}
-            />
-            <FieldCount value={values.message} max={LIMITS.message} />
-            {state.fieldErrors.message && <p id="company-message-error" className="text-body-sm text-error">{state.fieldErrors.message}</p>}
-          </div>
-
-          <p className="text-caption text-text-muted">Usamos os dados para responder e, quando você pede uma indicação, encaminhar o contato a um profissional. Leia a <Link href="/privacidade" className="underline">Política de Privacidade</Link> e os <Link href="/termos" className="underline">Termos de Uso</Link>. Não envie informações sensíveis na mensagem.</p>
-          <SubmitButton label={isTherapist ? "Enviar interesse" : "Enviar solicitação"} />
-          <p className="text-caption text-text-muted">
-            {isTherapist
-              ? "Isso é uma manifestação de interesse — não cria conta nem publica um perfil automaticamente."
-              : "Isso cria um pedido de contato — não é uma consulta confirmada."}
-          </p>
-        </form>
+          </aside>
+        </>
+      }
+    >
+      <h1>Oi, VivaMente.</h1>
+      <nav className={styles.toggle} aria-label="Você está aqui porque">
+        <Link href="/contato?interesse=atendimento" replace aria-current={isTherapist ? undefined : "page"}>Busco atendimento</Link>
+        <Link href="/contato?interesse=terapeuta" replace aria-current={isTherapist ? "page" : undefined}>Sou terapeuta</Link>
+      </nav>
+      {isMock && (
+        <div className="demo-notice">
+          <FlaskConical size={18} aria-hidden />
+          <p><strong>Ambiente de demonstração</strong><span>O Back real não está configurado nesta instância — nada é enviado de verdade.</span></p>
+        </div>
       )}
-    </div>
+      <form action={formAction} noValidate className={styles.form}>
+        {state.formError && <div role="alert" className={styles.alert}>{state.formError}</div>}
+
+        <div className={styles.line}>
+          <div className={styles.phrase}>
+            <label htmlFor="company-name">Meu nome é</label>
+            <input {...fieldProps("name")} placeholder="seu nome" autoComplete="name" maxLength={LIMITS.name} required />
+          </div>
+          {fieldError("name")}
+        </div>
+
+        <div className={styles.line}>
+          <label htmlFor="company-message" className={styles.prompt}>{isTherapist ? "Fale sobre o seu trabalho" : "O que você procura"}</label>
+          <textarea {...fieldProps("message", "company-message-hint")} className={styles.ruled} rows={5} placeholder="Escreva aqui, do seu jeito…" maxLength={LIMITS.message} required />
+          <p id="company-message-hint" className={styles.hint}>{isTherapist ? "Conte como atende e em quais especialidades." : "Diga se prefere online ou presencial. Evite detalhes de saúde aqui."}</p>
+          <FieldCount value={values.message} max={LIMITS.message} />
+          {fieldError("message")}
+        </div>
+
+        {isTherapist && (
+          <div className={styles.line}>
+            <div className={styles.phrase}>
+              <label htmlFor="company-specialty">Atuo com</label>
+              <input {...fieldProps("specialty")} placeholder="sua área (opcional)" maxLength={LIMITS.specialty} />
+            </div>
+            {fieldError("specialty")}
+          </div>
+        )}
+
+        <div className={styles.line}>
+          <div className={styles.phrase}>
+            <label htmlFor="company-email">Me respondam em</label>
+            <input {...fieldProps("email")} type="email" placeholder="seu e-mail" autoComplete="email" maxLength={LIMITS.email} required />
+          </div>
+          {fieldError("email")}
+        </div>
+
+        <div className={styles.line}>
+          <div className={styles.phrase}>
+            <label htmlFor="company-phone">Meu telefone é</label>
+            <input {...fieldProps("phone")} type="tel" placeholder="opcional" autoComplete="tel" maxLength={LIMITS.phone} />
+          </div>
+          {fieldError("phone")}
+        </div>
+
+        <p className={styles.legal}>Usamos os dados para responder e, quando você pede uma indicação, encaminhar o contato a um profissional. Leia a <Link href="/privacidade">Política de Privacidade</Link> e os <Link href="/termos">Termos de Uso</Link>. Não envie informações sensíveis na mensagem.</p>
+        <SubmitButton label={isTherapist ? "Enviar interesse" : "Enviar solicitação"} />
+        <p className={styles.legal}>
+          {isTherapist
+            ? "Isso é uma manifestação de interesse — não cria conta nem publica um perfil automaticamente."
+            : "Isso cria um pedido de contato — não é uma consulta confirmada."}
+        </p>
+      </form>
+    </DeskLetter>
   );
 }

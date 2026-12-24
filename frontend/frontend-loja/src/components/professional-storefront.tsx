@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import type { PublicProfessional, PublicService } from "@/lib/api/types";
 import { Armchair } from "./armchair";
+import { Envelope } from "./letter";
 import { ProfessionalPortrait } from "./professional-portrait";
 import styles from "./professional-storefront.module.css";
 
@@ -36,13 +37,14 @@ export function ProfessionalStorefront({ professional }: { professional: PublicP
             )}
             <Link href={contactHref} className="landing-button">Quero conversar <ArrowUpRight size={18} aria-hidden /></Link>
           </div>
-          <Link href={contactHref} className={styles.envelope} aria-label={`Escrever uma mensagem para ${professional.full_name}`}>
-            <span className={`selo ${styles.stamp}`} aria-hidden><Armchair /></span>
-            <svg className={styles.postmark} viewBox="0 0 110 50" aria-hidden="true">
-              <circle cx="24" cy="25" r="22" /><circle cx="24" cy="25" r="15" /><path d="M50 14q10-8 20 0t20 0t18 0M50 26q10-8 20 0t20 0t18 0M50 38q10-8 20 0t20 0t18 0" />
-            </svg>
-            <span className={styles.address}><span>Para</span><b>{professional.full_name}</b><span>Escrever uma mensagem →</span></span>
-          </Link>
+          <Envelope
+            href={contactHref}
+            label={`Escrever uma mensagem para ${professional.full_name}`}
+            stamp={<Armchair />}
+            name={professional.full_name}
+            line="Escrever uma mensagem →"
+            className={styles.envelope}
+          />
         </div>
       </section>
 
