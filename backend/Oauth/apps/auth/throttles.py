@@ -9,3 +9,10 @@ class RefreshRateThrottle(SimpleRateThrottle):
 
     def get_cache_key(self, request, view):
         return self.cache_format % {"scope": self.scope, "ident": self.get_ident(request)}
+
+
+class IpRateThrottle(RefreshRateThrottle):
+    """Login e "esqueci a senha": conta por IP mesmo com um Bearer válido junto.
+    O AnonRateThrottle do DRF não conta requisição autenticada."""
+
+    scope = "anon"

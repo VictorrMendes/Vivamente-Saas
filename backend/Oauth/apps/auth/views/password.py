@@ -3,20 +3,20 @@ from drf_spectacular.utils import extend_schema
 from rest_framework import exceptions
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
-from rest_framework.throttling import AnonRateThrottle
 from rest_framework.views import APIView
 
 from apps.audit.services import record, record_if_external_service_fails
 from apps.auth import emails, services
 from apps.auth.models import OauthUser
 from apps.auth.serializers import PasswordForgotSerializer, PasswordResetSerializer
+from apps.auth.throttles import IpRateThrottle
 from core.responses import success_envelope
 from core.schema import ResetSerializer, SentSerializer, envelope_of
 
 
 class PasswordForgotView(APIView):
     permission_classes = [AllowAny]
-    throttle_classes = [AnonRateThrottle]
+    throttle_classes = [IpRateThrottle]
 
     @extend_schema(
         request=PasswordForgotSerializer,

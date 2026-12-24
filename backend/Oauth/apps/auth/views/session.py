@@ -3,7 +3,6 @@ from drf_spectacular.utils import extend_schema
 from rest_framework import exceptions
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
-from rest_framework.throttling import AnonRateThrottle
 from rest_framework.views import APIView
 
 from apps.audit.services import record, record_if_external_service_fails
@@ -17,7 +16,7 @@ from apps.auth.serializers import (
     RefreshResponseSerializer,
     UserSerializer,
 )
-from apps.auth.throttles import RefreshRateThrottle
+from apps.auth.throttles import IpRateThrottle, RefreshRateThrottle
 from apps.sessions.models import OauthSession
 from core.responses import success_envelope
 from core.schema import LoggedOutSerializer, RevokedSerializer, envelope_of
@@ -31,7 +30,7 @@ def _client_ip(request):
 
 class LoginView(APIView):
     permission_classes = [AllowAny]
-    throttle_classes = [AnonRateThrottle]
+    throttle_classes = [IpRateThrottle]
 
     @extend_schema(
         request=LoginSerializer,
