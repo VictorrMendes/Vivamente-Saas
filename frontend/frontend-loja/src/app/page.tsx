@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowDown, ArrowRight, ArrowUpRight, CalendarDays, HeartHandshake, Leaf, MessageCircle, UserRound } from "lucide-react";
+import { ArrowDown, ArrowRight, ArrowUpRight, Leaf, MessageCircle } from "lucide-react";
+import { Armchair } from "@/components/armchair";
 
 export const metadata: Metadata = {
   title: { absolute: "VivaMente Terapias | Conexões que acolhem" },
@@ -44,44 +45,49 @@ export default function Home() {
         </div>
       </section>
 
-      <section id="a-vivamente" className="company-purpose section-anchor" aria-labelledby="purpose-title">
-        <div className="landing-container purpose-layout" data-reveal>
-          <p className="eyebrow">NOSSO PROPÓSITO</p>
-          <div>
+      <section id="a-vivamente" className="company-purpose mesa section-anchor" aria-labelledby="purpose-title">
+        <div className="landing-container" data-reveal>
+          <div className="papel carta">
+            <span className="selo selo-marca" aria-hidden="true"><span className="brand-symbol"><span /><span /></span></span>
             <h2 id="purpose-title" className="section-title">Pessoas que precisam de cuidado.<br /><span className="text-text-muted">Pessoas que fazem do cuidado seu trabalho.</span></h2>
             <div className="purpose-description"><p>A VivaMente conecta essas histórias. Somos uma empresa que aproxima pessoas e profissionais da área terapêutica, com uma presença digital que torna esse primeiro encontro mais simples.</p><p>De um lado, um caminho para buscar atendimento. Do outro, espaço para apresentar seu trabalho e organizar novas conexões.</p></div>
           </div>
         </div>
       </section>
 
-      <section id="para-voce" className="landing-container audience-section section-anchor" aria-labelledby="patient-title">
-        <div className="audience-intro" data-reveal>
-          <span className="section-symbol"><HeartHandshake size={25} strokeWidth={1.4} aria-hidden /></span>
-          <p className="eyebrow">PARA QUEM BUSCA ATENDIMENTO</p>
-          <h2 id="patient-title" className="section-title">O primeiro passo<br />não precisa ser<br /><em>sozinho.</em></h2>
-          <p className="section-description">Cada pessoa chega com uma história. Se você procura uma consulta e ainda não sabe com quem conversar, a VivaMente pode ajudar a conhecer os profissionais da nossa rede.</p>
-          <Link href="/contato?interesse=atendimento" className="landing-button">Quero uma indicação <ArrowUpRight size={18} aria-hidden /></Link>
+      <section id="para-voce" className="mesa mesa-funda section-anchor" aria-labelledby="patient-title">
+        <div className="landing-container audience-section">
+          <div className="audience-intro" data-reveal>
+            <h2 id="patient-title" className="section-title">O primeiro passo<br />não precisa ser<br />sozinho.</h2>
+            <p className="section-description">Cada pessoa chega com uma história. Se você procura uma consulta e ainda não sabe com quem conversar, a VivaMente pode ajudar a conhecer os profissionais da nossa rede.</p>
+            <Link href="/contato?interesse=atendimento" className="landing-button">Quero uma indicação <ArrowUpRight size={18} aria-hidden /></Link>
+            <p className="nota"><MessageCircle size={18} aria-hidden /> Um pedido de atendimento abre uma conversa. A consulta é confirmada depois, com o profissional.</p>
+          </div>
+          <ol id="como-funciona" className="papel patient-steps section-anchor">
+            {patientSteps.map((step, index) => (
+              <li key={step.title} data-reveal><span className="step-number" aria-hidden="true">{index + 1}</span><div><h3>{step.title}</h3><p>{step.text}</p></div></li>
+            ))}
+          </ol>
         </div>
-        <ol id="como-funciona" className="patient-steps section-anchor">
-          {patientSteps.map((step, index) => (
-            <li key={step.title} data-reveal><span className="step-number">0{index + 1}</span><div><h3>{step.title}</h3><p>{step.text}</p></div></li>
-          ))}
-          <li className="steps-note"><MessageCircle size={18} aria-hidden /><p>Um pedido de atendimento abre uma conversa. A consulta é confirmada depois, com o profissional.</p></li>
-        </ol>
       </section>
 
-      <section id="para-terapeutas" className="therapist-invitation section-anchor" aria-labelledby="therapist-title">
-        <div className="landing-container invitation-layout" data-reveal>
-          <div>
-            <p className="eyebrow">PARA QUEM ESCOLHEU CUIDAR</p>
-            <h2 id="therapist-title" className="section-title">Seu trabalho merece<br /><em>novas conexões.</em></h2>
-            <p className="section-description">Você é terapeuta e se identifica com o propósito da VivaMente? Conheça uma rede que aproxima seu trabalho de quem está buscando atendimento.</p>
-            <Link href="/contato?interesse=terapeuta" className="landing-button landing-button-light">Quero fazer parte <ArrowUpRight size={18} aria-hidden /></Link>
-          </div>
-          <div className="invitation-features">
-            <div><UserRound size={23} strokeWidth={1.4} aria-hidden /><h3>Um espaço para sua identidade</h3><p>Uma página própria para apresentar sua trajetória, suas especialidades e seus serviços.</p></div>
-            <div><MessageCircle size={23} strokeWidth={1.4} aria-hidden /><h3>Um primeiro contato mais simples</h3><p>Receba solicitações de pessoas que conheceram seu trabalho e querem conversar.</p></div>
-            <div><CalendarDays size={23} strokeWidth={1.4} aria-hidden /><h3>Organização para o dia a dia</h3><p>Tenha seus contatos e atendimentos reunidos na plataforma VivaMente.</p></div>
+      <section id="para-terapeutas" className="therapist-invitation mesa section-anchor" aria-labelledby="therapist-title">
+        <div className="landing-container" data-reveal>
+          <div className="papel invitation-layout">
+            <div className="postal-texto">
+              <h2 id="therapist-title" className="section-title">Seu trabalho merece<br />novas conexões.</h2>
+              <p className="section-description">Você é terapeuta e se identifica com o propósito da VivaMente? Conheça uma rede que aproxima seu trabalho de quem está buscando atendimento.</p>
+              <Link href="/contato?interesse=terapeuta" className="landing-button">Quero fazer parte <ArrowUpRight size={18} aria-hidden /></Link>
+            </div>
+            <div className="postal-verso">
+              <span className="selo selo-poltrona"><Armchair /></span>
+              <p className="postal-para">Para quem escolheu cuidar</p>
+              <div className="invitation-features">
+                <div><h3>Um espaço para sua identidade</h3><p>Uma página própria para apresentar sua trajetória, suas especialidades e seus serviços.</p></div>
+                <div><h3>Um primeiro contato mais simples</h3><p>Receba solicitações de pessoas que conheceram seu trabalho e querem conversar.</p></div>
+                <div><h3>Organização para o dia a dia</h3><p>Tenha seus contatos e atendimentos reunidos na plataforma VivaMente.</p></div>
+              </div>
+            </div>
           </div>
         </div>
       </section>
