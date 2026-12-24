@@ -10,13 +10,18 @@ const profile = { id: 7, user: 3, slug: 'ana', full_name: 'Ana Teste', bio: '', 
 
 const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200 });
 
-async function renderPage(overrides: Record<string, unknown> = {}) {
+const service = { id: 5, name: 'Sessão online', description: '', duration_minutes: 50, price: '150.00', modality: 'ONLINE' };
+
+async function renderPage(overrides: Record<string, unknown> = {}, { servicesFail = false } = {}) {
   const patches: Record<string, unknown>[] = [];
   vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit = {}) => {
     if (init.method === 'PATCH') {
       const body = JSON.parse(String(init.body));
       patches.push(body);
       return json({ data: { ...profile, ...overrides, ...body, specialty_ids: [] } });
+    }
+    if (url.includes('/services')) {
+      return servicesFail ? new Response('{}', { status: 500 }) : json({ data: [service], pagination: { page: 1, per_page: 100, total: 1, total_pages: 1 } });
     }
     if (url.includes('/specialties')) return json({ data: [], pagination: { page: 1, per_page: 100, total: 0, total_pages: 1 } });
     return json({ data: [{ ...profile, ...overrides }], pagination: { page: 1, per_page: 1, total: 1, total_pages: 1 } });
@@ -39,7 +44,14 @@ async function openPicker(wrapper: Wrapper) {
   await flushPromises();
 }
 const current = (wrapper: Wrapper) => wrapper.get('svg[data-current-avatar]').attributes('aria-label');
-const drawing = (wrapper: Wrapper) => wrapper.find('svg[data-preview-drawing]');
+// A prévia é a página da Loja dentro de um iframe.
+async function preview(wrapper: Wrapper) {
+  const frame = wrapper.get('iframe');
+  await frame.trigger('load');
+  await flushPromises();
+  return (frame.element as HTMLIFrameElement).contentDocument!.body;
+}
+const drawing = async (wrapper: Wrapper) => (await preview(wrapper)).querySelector('.portrait .professional-portrait > svg');
 async function save(wrapper: Wrapper) {
   await wrapper.get('form').trigger('submit');
   await flushPromises();
@@ -70,7 +82,7 @@ describe('Minha Página: avatar', () => {
 
     expect(dialog().exists()).toBe(false);
     expect(current(wrapper)).toContain('coque grisalho');
-    expect(drawing(wrapper).exists()).toBe(true);
+    expect((await drawing(wrapper))?.getAttribute('aria-label')).toContain('Ana Teste');
     await save(wrapper);
     expect(patches[0]?.avatar).toBe(3);
   });
@@ -95,9 +107,29 @@ describe('Minha Página: avatar', () => {
     await option('Sem avatar').trigger('click');
     await flushPromises();
 
-    expect(drawing(wrapper).exists()).toBe(false);
+    expect(await drawing(wrapper)).toBeNull();
     await save(wrapper);
     expect(patches[0]?.avatar).toBeNull();
+  });
+
+  it('a prévia acompanha o que está sendo editado, antes de salvar', async () => {
+    const { wrapper, patches } = await renderPage({ avatar: DRAWING, registration: 'Registro de teste' });
+    const page = await preview(wrapper);
+
+    await wrapper.get('#my-bio').setValue('Texto ainda não salvo.');
+    await flushPromises();
+
+    const text = page.querySelector('main')!.textContent;
+    expect(text).toContain('Texto ainda não salvo.');
+    expect(text).toContain('Registro de teste');
+    expect(text).toContain('Sessão online');
+    expect(patches).toHaveLength(0);
+  });
+
+  it('avisa quando os atendimentos não carregam, em vez de fingir que não há', async () => {
+    const { wrapper } = await renderPage({}, { servicesFail: true });
+
+    expect(wrapper.get('[role="alert"]').text()).toContain('atendimentos');
   });
 
   it('avisa que a foto vale mais que o avatar', async () => {

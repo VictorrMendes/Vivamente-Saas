@@ -10,6 +10,7 @@ export interface Professional {
   isPublic: boolean;
   specialtyIds: number[];
   photoUrl?: string;
+  registration?: string;
   /** Número do desenho pronto, para quando não há foto. */
   avatar?: Avatar | null;
   createdAt?: string;

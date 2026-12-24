@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { avatarDrawing, type Avatar } from '@vivamente/design/avatar';
+import type { Avatar } from '@vivamente/design/avatar';
 import { LIMITS } from '@/lib/fieldLimits';
 import { photoFileProblem, photoToDataUrl } from '@/lib/photo';
 import FieldCount from '@/components/ui/FieldCount.vue';
@@ -7,15 +7,18 @@ import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { FileEdit } from '@lucide/vue';
 import { useMyPublicProfile } from '@/composables/useMyPublicProfile';
 import { useSpecialties } from '@/composables/useSpecialties';
+import { useServices } from '@/composables/useServices';
 import Button from '@/components/ui/Button.vue';
 import Badge from '@/components/ui/Badge.vue';
 import Skeleton from '@/components/ui/Skeleton.vue';
 import ModuleBanner from '@/components/layout/ModuleBanner.vue';
 import AvatarEditor from './AvatarEditor.vue';
+import LojaPreview from './LojaPreview.vue';
 import { labelClass } from '@/constants/formClasses';
 
 const { profile, showLoading, error, saving, saveError, saved, load, save } = useMyPublicProfile();
 const { specialties, load: loadSpecialties } = useSpecialties();
+const { services, error: servicesError, load: loadServices } = useServices();
 
 // Só os campos confirmados em PATCH /professionals/{id}/public-profile
 // (bio, photo_url, avatar, is_public, specialty_ids) — nome/slug não fazem parte
@@ -78,24 +81,22 @@ async function handleSave() {
   await save({ ...form });
 }
 
-const initials = computed(() =>
-  (profile.value?.fullName ?? '')
-    .split(' ')
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase())
-    .join(''),
-);
-
-const previewDrawing = computed(() => avatarDrawing(form.avatar));
-
-const selectedSpecialtyNames = computed(() =>
-  form.specialtyIds.map((id) => specialties.value.find((s) => s.id === id)?.name).filter((name): name is string => Boolean(name)),
-);
+// O que a Loja mostraria se a pessoa salvasse agora.
+const previewProfessional = computed(() => ({
+  slug: profile.value?.slug ?? '',
+  fullName: profile.value?.fullName ?? '',
+  bio: form.bio,
+  photoUrl: form.photoUrl,
+  avatar: form.avatar,
+  registration: profile.value?.registration ?? '',
+  specialties: specialties.value.filter((specialty) => form.specialtyIds.includes(specialty.id)),
+  services: services.value.map((service) => ({ ...service, description: service.description ?? '' })),
+}));
 
 onMounted(() => {
   load();
   loadSpecialties();
+  loadServices();
 });
 </script>
 
@@ -116,7 +117,7 @@ onMounted(() => {
       <Skeleton variant="card" />
     </div>
 
-    <div v-else-if="profile" class="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
+    <div v-else-if="profile" class="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]">
       <form class="space-y-4 rounded-lg border border-border bg-surface p-4" novalidate @submit.prevent="handleSave">
         <div>
           <label :class="labelClass">Foto</label>
@@ -193,47 +194,18 @@ onMounted(() => {
         <Button type="submit" :loading="saving">Salvar alterações</Button>
       </form>
 
-      <div>
-        <p class="mb-2 text-label uppercase tracking-label text-text-muted">Prévia da página pública</p>
-        <div class="rounded-lg border border-border bg-surface p-6">
-          <div class="flex items-center gap-4">
-            <img
-              v-if="form.photoUrl"
-              :src="form.photoUrl"
-              :alt="profile.fullName"
-              class="h-16 w-16 rounded-pill object-cover"
-            />
-            <svg
-              v-else-if="previewDrawing"
-              data-preview-drawing
-              viewBox="0 0 384 480"
-              class="h-20 w-16 shrink-0 rounded-md"
-              aria-hidden="true"
-              v-html="previewDrawing.markup"
-            />
-            <div
-              v-else
-              class="flex h-16 w-16 items-center justify-center rounded-pill bg-primary-50 font-display text-h5 text-primary-700"
-              aria-hidden="true"
-            >
-              {{ initials || '?' }}
-            </div>
-            <div>
-              <p class="font-display text-h5 text-text">{{ profile.fullName }}</p>
-              <Badge :variant="form.isPublic ? 'success' : 'neutral'" size="sm">
-                {{ form.isPublic ? 'Visível' : 'Oculto' }}
-              </Badge>
-            </div>
-          </div>
-
-          <p class="mt-4 text-body-sm text-text">{{ form.bio || 'Sua bio aparece aqui.' }}</p>
-
-          <div v-if="selectedSpecialtyNames.length" class="mt-4 flex flex-wrap gap-2">
-            <Badge v-for="name in selectedSpecialtyNames" :key="name" variant="primary" size="sm">{{ name }}</Badge>
-          </div>
-
-          <p class="mt-6 text-caption text-text-muted">vivamenteterapias.com.br/{{ profile.slug }}</p>
+      <div class="min-w-0 lg:sticky lg:top-20 lg:self-start">
+        <div class="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+          <p class="text-label uppercase tracking-label text-text-muted">Prévia da página pública</p>
+          <Badge :variant="form.isPublic ? 'success' : 'neutral'" size="sm">
+            {{ form.isPublic ? 'Visível' : 'Oculto' }}
+          </Badge>
+          <p class="text-caption text-text-muted">vivamenteterapias.com.br/{{ profile.slug }}</p>
         </div>
+        <p v-if="servicesError" role="alert" class="mb-2 text-body-sm text-error">
+          Não foi possível carregar os atendimentos: a prévia está sem eles.
+        </p>
+        <LojaPreview :professional="previewProfessional" />
       </div>
     </div>
   </div>
