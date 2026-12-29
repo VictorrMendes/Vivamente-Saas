@@ -10,6 +10,7 @@ import { mockLogin } from '@/test/mockLogin';
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 // Hoje: a agenda lista o dia selecionado (padrão: hoje).
 const soon = new Date();
+soon.setHours(23, 59, 0, 0); // só consulta futura aceita convite
 const pending = { id: 7, professional: 1, client: 42, service: null, package: null, starts_at: soon.toISOString(), ends_at: new Date(soon.getTime() + 3000000).toISOString(),
   status: 'PENDING', modality: '', call_link: '', price: null, notes: '', created_at: soon.toISOString() };
 const page = (data: unknown[]) => ({ data, pagination: { page: 1, per_page: 100, total: data.length, total_pages: 1 } });
@@ -38,6 +39,8 @@ describe('AgendaPage — erros viram toast', () => {
     await flushPromises();
 
     await wrapper.findAll('button').find((b) => b.text() === 'Solicitar confirmação')!.trigger('click');
+    await flushPromises();
+    document.body.querySelector<HTMLButtonElement>('[data-action="request"]')!.click();
     await flushPromises();
 
     expect(host.text()).toContain('Cadastre o WhatsApp do cliente com DDD e código do país.');

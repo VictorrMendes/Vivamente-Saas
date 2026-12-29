@@ -29,6 +29,8 @@ export function useConfirmationInvite() {
       invite.value = (await backApi<ApiEnvelope<ConfirmationInvite>>(
         `/api/v1/appointments/${appt.id}/request-confirmation`, { method: 'POST' },
       )).data;
+      // A tela pode ainda não ter recarregado: sem isto, pedir de novo trocaria o link sem avisar.
+      appt.confirmationRequestedAt = new Date().toISOString();
     } catch (err) {
       // O Back já devolve a causa em português (ex.: WhatsApp do cliente ausente).
       const validation = err instanceof ApiError && err.status === 400;

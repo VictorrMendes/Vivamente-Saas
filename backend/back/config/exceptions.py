@@ -18,6 +18,7 @@ _TITLES = {
     422: "Unprocessable Entity",
     429: "Too Many Requests",
     500: "Internal Server Error",
+    503: "Service Unavailable",
 }
 
 _SLUGS = {
@@ -30,6 +31,7 @@ _SLUGS = {
     422: "unprocessable-entity",
     429: "rate-limited",
     500: "internal-error",
+    503: "service-unavailable",
 }
 
 

@@ -54,6 +54,12 @@ vem de `NUM_PROXIES`: atrás de um load balancer, configure `1`, senão todos pa
 Com a segunda etapa ligada, o Oauth e o Back recusam com `401` qualquer ID token sem `vm_2fa: true`, inclusive
 os emitidos antes desta regra: quem estava logado entra de novo uma vez.
 
+### Conferência do token
+
+Back e Oauth conferem o ID token localmente, sem consultar o Firebase a cada requisição (ADR 0006). Conta
+desativada é barrada pelo cadastro local. Revogação e "sair de todos os aparelhos" valem na próxima renovação da
+sessão: um token já emitido vale até expirar (no máximo 1 h).
+
 ## Administração de contas
 
 Feita pela tela **Usuários** da Plataforma, só para `ADMIN` (ADR 0002); o Oauth

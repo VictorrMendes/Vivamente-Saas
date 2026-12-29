@@ -37,6 +37,17 @@ async function render(item: unknown) {
 }
 const button = (wrapper: ReturnType<typeof mount>, label: string) => wrapper.findAll('button').find((b) => b.text() === label)!;
 const inviteCalls = (calls: Call[]) => calls.filter((c) => c.url.includes('/request-confirmation'));
+// Só consulta futura aceita convite.
+const later = new Date();
+later.setHours(23, 59, 0, 0);
+const upcoming = (extra: Record<string, unknown> = {}) => appointment('PENDING', {
+  starts_at: later.toISOString(), ends_at: later.toISOString(), ...extra,
+});
+const modalRequest = () => document.body.querySelector<HTMLButtonElement>('[data-action="request"]')!;
+async function openModal(wrapper: ReturnType<typeof mount>) {
+  await button(wrapper, 'Solicitar confirmação').trigger('click');
+  await flushPromises();
+}
 
 describe('AgendaPage — convite de confirmação e edição após o início', () => {
   beforeEach(() => {
@@ -50,36 +61,54 @@ describe('AgendaPage — convite de confirmação e edição após o início', (
     document.body.innerHTML = '';
   });
 
-  it('primeiro convite: gera o link direto, sem perguntar', async () => {
-    const { wrapper, calls } = await render(appointment('PENDING'));
-    await button(wrapper, 'Solicitar confirmação').trigger('click');
-    await flushPromises();
-    expect(inviteCalls(calls)).toHaveLength(1);
-    expect(document.body.textContent).not.toContain('Gerar novo link de confirmação');
-  });
-
-  it('já existe convite recente (link vale 48 h): pergunta antes de invalidar o anterior, e só gera se confirmar', async () => {
-    const sentAgo = new Date(Date.now() - 60 * 60 * 1000).toISOString();
-    const { wrapper, calls } = await render(appointment('PENDING', { confirmation_requested_at: sentAgo }));
-    await button(wrapper, 'Solicitar confirmação').trigger('click');
-    await flushPromises();
-    expect(document.body.textContent).toContain('Gerar novo link de confirmação');
-    expect(document.body.textContent).toContain('deixar de funcionar');
+  it('Solicitar confirmação abre o mesmo modal do painel, sem gerar o link ainda', async () => {
+    const { wrapper, calls } = await render(upcoming());
+    await openModal(wrapper);
+    expect(document.body.querySelector('[role="dialog"]')?.textContent).toContain('Ana');
     expect(inviteCalls(calls)).toHaveLength(0);
 
-    const confirm = [...document.body.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Gerar novo link')!;
-    confirm.click();
+    modalRequest().click();
+    await flushPromises();
+    expect(inviteCalls(calls)).toHaveLength(1);
+    expect(document.body.querySelector('[role="dialog"]')?.textContent).toContain('Abrir WhatsApp para enviar');
+  });
+
+  it('link recém-gerado: fechar o aviso e pedir de novo não invalida o link sem avisar', async () => {
+    const { wrapper, calls } = await render(upcoming());
+    await openModal(wrapper);
+    modalRequest().click();
+    await flushPromises();
+    [...document.body.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Fechar')!.click();
+    await flushPromises();
+
+    modalRequest().click();
+    await flushPromises();
+    expect(modalRequest().textContent).toContain('Gerar novo link');
+    expect(inviteCalls(calls)).toHaveLength(1);
+  });
+
+  it('já existe convite recente (link vale 48 h): avisa antes de invalidar o anterior', async () => {
+    const sentAgo = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+    const { wrapper, calls } = await render(upcoming({ confirmation_requested_at: sentAgo }));
+    await openModal(wrapper);
+    modalRequest().click();
+    await flushPromises();
+    expect(modalRequest().textContent).toContain('Gerar novo link');
+    expect(modalRequest().textContent).toContain('O anterior deixa de valer');
+    expect(inviteCalls(calls)).toHaveLength(0);
+
+    modalRequest().click();
     await flushPromises();
     expect(inviteCalls(calls)).toHaveLength(1);
   });
 
-  it('convite antigo (link já expirou): gera direto, sem perguntar', async () => {
+  it('convite antigo (link já expirou): gera direto, sem avisar', async () => {
     const sentAgo = new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString();
-    const { wrapper, calls } = await render(appointment('PENDING', { confirmation_requested_at: sentAgo }));
-    await button(wrapper, 'Solicitar confirmação').trigger('click');
+    const { wrapper, calls } = await render(upcoming({ confirmation_requested_at: sentAgo }));
+    await openModal(wrapper);
+    modalRequest().click();
     await flushPromises();
     expect(inviteCalls(calls)).toHaveLength(1);
-    expect(document.body.textContent).not.toContain('Gerar novo link de confirmação');
   });
 
   it('consulta concluída: Editar envia só observações e valor (o Back recusa o resto)', async () => {

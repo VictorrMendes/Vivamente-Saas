@@ -21,4 +21,4 @@ class GetFirebaseAppTests(SimpleTestCase):
 
         self.assertEqual(first_call, "app-instance")
         self.assertEqual(second_call, "app-instance")
-        mock_firebase_admin.initialize_app.assert_called_once_with(mock_cert)
+        mock_firebase_admin.initialize_app.assert_called_once_with(mock_cert, {"httpTimeout": 10})

@@ -143,7 +143,7 @@ class VerifyIdTokenTests(TestCase):
 
         self.assertEqual(claims["uid"], "uid_123")
         mock_firebase_auth.verify_id_token.assert_called_once_with(
-            "id-token", check_revoked=True, clock_skew_seconds=5
+            "id-token", clock_skew_seconds=5
         )
 
     @patch("apps.auth.services.get_firebase_app")

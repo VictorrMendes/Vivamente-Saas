@@ -7,7 +7,6 @@ import { useAgendaCalendar } from '@/composables/useAgendaCalendar';
 import { useAppointmentDetail } from '@/composables/useAppointmentDetail';
 import { useAppointments } from '@/composables/useAppointments';
 import { useClientOptions } from '@/composables/useClientOptions';
-import { useConfirmationInvite } from '@/composables/useConfirmationInvite';
 import { usePackages } from '@/composables/usePackages';
 import { usePackagePlans } from '@/composables/usePackagePlans';
 import { useProfessionalOptions } from '@/composables/useProfessionalOptions';
@@ -21,7 +20,7 @@ import type { Appointment, AppointmentAction, AppointmentStatus, NewAppointment 
 import AgendaFilters from '@/components/calendar/AgendaFilters.vue';
 import AppointmentItem from '@/components/calendar/AppointmentItem.vue';
 import AvailabilitySection from '@/components/calendar/AvailabilitySection.vue';
-import ConfirmationInviteBanner from '@/components/calendar/ConfirmationInviteBanner.vue';
+import AppointmentModal from '@/components/dashboard/AppointmentModal.vue';
 import AppointmentForm from '@/components/forms/AppointmentForm.vue';
 import Button from '@/components/ui/Button.vue';
 import ConfirmDialog from '@/components/ui/ConfirmDialog.vue';
@@ -41,7 +40,6 @@ const { packages, loadAll: loadPackages, assign: assignPlan, saving: assigning, 
 const { plans, load: loadPlans } = usePackagePlans();
 const { clients, clientName, load: loadClients } = useClientOptions();
 const { professionals, load: loadProfessionals } = useProfessionalOptions();
-const { requestingId, invite, resendTarget, ask: askConfirmation, confirmResend } = useConfirmationInvite();
 const detailOf = useAppointmentDetail(services);
 
 // --- Filtros e calendário ---
@@ -136,6 +134,9 @@ async function startSession(appt: Appointment) {
   if (appt.status === 'IN_PROGRESS' || await updateStatus(appt.id, 'start')) router.push(`/consultas/${appt.id}`);
 }
 
+// "Solicitar confirmação" abre o mesmo modal do painel, que gera o link e avisa sobre o anterior.
+const modalTarget = ref<Appointment | null>(null);
+
 // Cancelar e registrar falta pedem confirmação (a falta consome uma sessão do pacote).
 const cancelTargetId = ref<number | null>(null);
 const noShowTargetId = ref<number | null>(null);
@@ -182,7 +183,6 @@ const formOptions = computed(() => ({
 
 <template>
   <div>
-    <ConfirmationInviteBanner v-if="invite" v-bind="invite" @close="invite = null" />
     <header class="flex flex-wrap items-center justify-between gap-4">
       <h1 class="font-display text-h3 text-text">Agenda</h1>
       <Button variant="primary" @click="showNewForm = !showNewForm">
@@ -269,13 +269,13 @@ const formOptions = computed(() => ({
               :client-name="clientName(appt.client)"
               :detail="detailOf(appt)"
               :role="auth.role"
-              :busy="pendingActionId === appt.id || requestingId === appt.id"
+              :busy="pendingActionId === appt.id"
               @edit="editingId = appt.id"
               @confirm="confirmAppointment(appt)"
               @no-show="noShowTargetId = appt.id"
               @reopen="changeStatus(appt.id, 'reopen')"
               @cancel="cancelTargetId = appt.id"
-              @request-confirmation="askConfirmation(appt)"
+              @request-confirmation="modalTarget = appt"
               @start="startSession(appt)"
             />
           </li>
@@ -301,13 +301,13 @@ const formOptions = computed(() => ({
       @update:open="(open) => { if (!open) noShowTargetId = null; }"
       @confirm="confirmNoShow"
     />
-    <ConfirmDialog
-      :open="resendTarget !== null"
-      title="Gerar novo link de confirmação"
-      description="Já existe um link enviado a este paciente. Gerar outro faz o link anterior deixar de funcionar."
-      confirm-label="Gerar novo link"
-      @update:open="(open) => { if (!open) resendTarget = null; }"
-      @confirm="confirmResend"
+    <AppointmentModal
+      v-if="modalTarget"
+      :appointment="modalTarget"
+      :client-name="clientName(modalTarget.client)"
+      :detail="detailOf(modalTarget)"
+      @close="modalTarget = null"
+      @changed="reload"
     />
   </div>
 </template>

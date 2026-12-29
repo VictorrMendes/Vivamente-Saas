@@ -144,9 +144,11 @@ def verify_id_token(id_token):
     get_firebase_app()
 
     try:
+        # Conferencia local (assinatura e validade), sem ida ao Firebase a cada
+        # requisicao. A revogacao vale na renovacao da sessao (ADR 0006).
         return firebase_auth.verify_id_token(
-            id_token, check_revoked=True,
-            # Mesma tolerancia curta do Back; assinatura e revogacao seguem obrigatorias.
+            id_token,
+            # Mesma tolerancia curta do Back.
             clock_skew_seconds=FIREBASE_CLOCK_SKEW_SECONDS,
         )
     except CertificateFetchError as exc:

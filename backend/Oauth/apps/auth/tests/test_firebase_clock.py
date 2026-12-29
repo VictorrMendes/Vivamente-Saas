@@ -47,7 +47,7 @@ class FirebaseClockSkewTests(SimpleTestCase):
 
     def test_accepts_token_issued_two_seconds_ahead(self):
         self.verify(self.token())
-        self.remote_lookup.assert_called_once_with('test-uid')
+        self.remote_lookup.assert_not_called()
 
     def test_rejects_token_issued_beyond_tolerance(self):
         with self.assertRaises(services.FirebaseAuthError):
@@ -69,16 +69,9 @@ class FirebaseClockSkewTests(SimpleTestCase):
         with self.assertRaises(services.FirebaseAuthError):
             self.verify(self.token(audience='other-project'))
 
-    def test_rejects_revoked_token(self):
-        self.remote_lookup.return_value = auth.UserRecord({
-            'localId':'test-uid','validSince':str(self.timestamp),'disabled':False,
-        })
-        with self.assertRaises(services.FirebaseAuthError):
-            self.verify(self.token(iat_offset=-1))
-
-    def test_rejects_disabled_user(self):
-        self.remote_lookup.return_value = auth.UserRecord({
-            'localId':'test-uid','validSince':'0','disabled':True,
-        })
-        with self.assertRaises(services.FirebaseAuthError):
-            self.verify(self.token())
+    def test_does_not_ask_firebase_about_revocation_on_each_request(self):
+        # ADR 0006: a revogação vale na renovação da sessão; conta desativada
+        # é barrada pelo cadastro local (ver test_authentication).
+        self.remote_lookup.side_effect = AssertionError('consultou o Firebase')
+        self.verify(self.token(iat_offset=-1))
+        self.remote_lookup.assert_not_called()
